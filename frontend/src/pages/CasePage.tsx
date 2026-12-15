@@ -1,7 +1,7 @@
 import { useParams } from 'react-router-dom';
 import { useCaseView, useReview } from '../api/queries';
 import { CaseWorkspace } from '../components/CaseWorkspace';
-import { ErrorMessage } from '../components/ErrorMessage';
+import { LoadError } from '../components/LoadError';
 import { NotFoundPage } from './NotFoundPage';
 
 export function CasePage() {
@@ -18,10 +18,10 @@ function CaseLoader({ disputeId }: { disputeId: string }) {
   const { data: review, error: reviewError } = useReview(disputeId);
 
   if (caseError) {
-    return <ErrorMessage error={caseError} />;
+    return <LoadError error={caseError} notFoundMessage="We couldn't find that dispute" />;
   }
   if (reviewError) {
-    return <ErrorMessage error={reviewError} />;
+    return <LoadError error={reviewError} notFoundMessage="We couldn't find that dispute" />;
   }
   if (!caseView || !review) {
     return <p>Loading case…</p>;

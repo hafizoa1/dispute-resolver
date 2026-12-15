@@ -1,14 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, hasStatus } from './client';
-import type { DefenceApproval } from './types';
+import type { DefenceApproval, DisputeStatus } from './types';
 import type { Scenario } from '../lib/scenarios';
 
 export const disputeKeys = {
+  lists: () => ['disputes', 'list'] as const,
+  list: (status: DisputeStatus | null) => ['disputes', 'list', status ?? 'ALL'] as const,
   case: (disputeId: string) => ['disputes', disputeId, 'case'] as const,
   review: (disputeId: string) => ['disputes', disputeId, 'review'] as const,
   approval: (disputeId: string, approvalId: string) =>
     ['disputes', disputeId, 'approvals', approvalId] as const,
 };
+
+export function useDisputes(status: DisputeStatus | null) {
+  return useQuery({ queryKey: disputeKeys.list(status), queryFn: () => api.listDisputes(status) });
+}
 
 export function useCaseView(disputeId: string) {
   return useQuery({ queryKey: disputeKeys.case(disputeId), queryFn: () => api.getCase(disputeId) });
@@ -23,8 +29,13 @@ export function useDemoStatus() {
   return useQuery({ queryKey: ['demo', 'status'], queryFn: api.getDemoStatus });
 }
 
+// A scenario creates a dispute, so the inbox lists are out of date afterwards.
 export function useRunScenario() {
-  return useMutation({ mutationFn: (scenario: Scenario) => scenario.run() });
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (scenario: Scenario) => scenario.run(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: disputeKeys.lists() }),
+  });
 }
 
 // An approval is a frozen snapshot: once loaded it can never change, so never refetch it.

@@ -2,6 +2,7 @@ package com.hafiz.disputeresolver.advice;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import com.hafiz.disputeresolver.exception.DefenceApprovalBlockedException;
 import com.hafiz.disputeresolver.exception.DefenceApprovalNotFoundException;
@@ -12,6 +13,7 @@ import com.hafiz.disputeresolver.exception.EvidenceNotFoundException;
 import com.hafiz.disputeresolver.moniepoint.WebhookException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -19,8 +21,10 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 // The base class already maps Spring MVC's own exceptions (bad JSON, type mismatches,
@@ -76,6 +80,42 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
         problem.setTitle("Defence approval not found");
         return problem;
+    }
+
+    // Spring converts path/query values before any controller runs, so a value of the wrong
+    // type (e.g. /api/disputes/g) never reaches the code that would throw our own
+    // not-found exceptions. Without this, the base class answers with internal wording:
+    // "Failed to convert 'id' with value: 'g'".
+    //
+    // A malformed ID in the URL names a record that can't exist, so it gets exactly the
+    // same 404 as an unknown ID, via the existing not-found handlers. Any other wrong-type
+    // value (e.g. ?status=FOO) is bad input: a 400 that says which value was wrong.
+    @Override
+    protected ResponseEntity<Object> handleTypeMismatch(TypeMismatchException ex, HttpHeaders headers,
+            HttpStatusCode status, WebRequest request) {
+        String rawValue = String.valueOf(ex.getValue());
+        if (ex instanceof MethodArgumentTypeMismatchException mismatch
+                && mismatch.getParameter().hasParameterAnnotation(PathVariable.class)) {
+            Optional<ProblemDetail> notFound = notFoundForPathId(mismatch.getName(), rawValue);
+            if (notFound.isPresent()) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(notFound.get());
+            }
+        }
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status,
+                "'" + rawValue + "' is not a valid " + ex.getPropertyName() + ".");
+        problem.setTitle("Invalid value");
+        return ResponseEntity.status(status).headers(headers).body(problem);
+    }
+
+    // Path variable names used by the controllers: every "id" path variable is a dispute ID.
+    private Optional<ProblemDetail> notFoundForPathId(String pathVariable, String rawValue) {
+        return switch (pathVariable) {
+            case "id", "disputeId" -> Optional.of(handleDisputeNotFound(new DisputeNotFoundException(rawValue)));
+            case "evidenceId" -> Optional.of(handleEvidenceNotFound(new EvidenceNotFoundException(rawValue)));
+            case "approvalId" ->
+                    Optional.of(handleDefenceApprovalNotFound(new DefenceApprovalNotFoundException(rawValue)));
+            default -> Optional.empty();
+        };
     }
 
     @Override

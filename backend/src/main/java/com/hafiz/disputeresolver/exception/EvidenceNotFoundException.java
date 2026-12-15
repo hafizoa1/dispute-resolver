@@ -8,6 +8,11 @@ import java.util.UUID;
 public class EvidenceNotFoundException extends RuntimeException {
 
     public EvidenceNotFoundException(UUID id) {
-        super("Evidence not found: " + id);
+        this(id.toString());
+    }
+
+    // For an ID in the URL that isn't a valid UUID - reported like an unknown one.
+    public EvidenceNotFoundException(String rawId) {
+        super("Evidence not found: " + rawId);
     }
 }

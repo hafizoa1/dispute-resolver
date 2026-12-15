@@ -19,7 +19,8 @@ npm run dev        # http://localhost:5173, /api is proxied to Spring
 npm run lint && npm run build   # lint, typecheck and production build
 ```
 
-Open a case at `http://localhost:5173/disputes/<disputeId>`. There's no inbox yet.
+The home page is the disputes inbox (newest first, filter by Open/Resolved). Click a dispute to
+open its case.
 
 **Simulator** (`http://localhost:5173/simulator`): preset scenarios that create a till order, a
 server-signed card payment and a dispute notice with fresh references, then link to the

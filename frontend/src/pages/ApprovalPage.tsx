@@ -2,7 +2,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useApproval } from '../api/queries';
 import type { DefenceApproval } from '../api/types';
 import { AttachmentPreview } from '../components/AttachmentPreview';
-import { ErrorMessage } from '../components/ErrorMessage';
+import { LoadError } from '../components/LoadError';
 import { TillReceiptCard } from '../components/TillReceiptCard';
 import { dateTime } from '../lib/format';
 import { NotFoundPage } from './NotFoundPage';
@@ -19,7 +19,7 @@ function ApprovalLoader({ disputeId, approvalId }: { disputeId: string; approval
   const { data: approval, error } = useApproval(disputeId, approvalId);
 
   if (error) {
-    return <ErrorMessage error={error} />;
+    return <LoadError error={error} notFoundMessage="We couldn't find that approval" />;
   }
   if (!approval) {
     return <p>Loading approval…</p>;

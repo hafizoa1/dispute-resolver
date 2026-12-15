@@ -1,6 +1,6 @@
 import type {
   CaseView, CreateDisputeInput, CreateTillOrderInput, DefenceApproval, DefencePreview, DemoCardPaymentInput,
-  DemoStatus, Dispute, Evidence, Problem, Review, TillOrder,
+  DemoStatus, Dispute, DisputeStatus, Evidence, Problem, Review, TillOrder,
 } from './types';
 
 // Every non-2xx response becomes an ApiError carrying the server's ProblemDetail, so
@@ -68,6 +68,13 @@ export const api = {
     request<DefenceApproval>(`${disputes(id)}/defence/approvals/${approvalId}`),
 
   createDispute: (input: CreateDisputeInput) => request<Dispute>('/api/disputes', json('POST', input)),
+
+  // Newest first. No status = all disputes.
+  listDisputes: (status: DisputeStatus | null) => {
+    const query = new URLSearchParams();
+    if (status) query.set('status', status);
+    return request<Dispute[]>(`/api/disputes?${query}`);
+  },
 
   // Demo profile only. Outside it these paths don't exist (404).
   getDemoStatus: () => request<DemoStatus>('/api/demo/status'),

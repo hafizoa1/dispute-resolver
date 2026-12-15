@@ -7,6 +7,11 @@ import java.util.UUID;
 public class DefenceApprovalNotFoundException extends RuntimeException {
 
     public DefenceApprovalNotFoundException(UUID id) {
-        super("Defence approval not found: " + id);
+        this(id.toString());
+    }
+
+    // For an ID in the URL that isn't a valid UUID - reported like an unknown one.
+    public DefenceApprovalNotFoundException(String rawId) {
+        super("Defence approval not found: " + rawId);
     }
 }
