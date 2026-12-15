@@ -34,5 +34,7 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+          cache-dependency-path: backend/pom.xml
       - name: Run tests against PostgreSQL
+        working-directory: backend
         run: ./mvnw --batch-mode test

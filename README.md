@@ -1,6 +1,12 @@
 # dispute-resolver
 
-Spring Boot backend (Java 17, Maven). Postgres, with Liquibase owning the schema.
+| Folder | What |
+|---|---|
+| `backend/` | Spring Boot API (Java 17, Maven). Postgres, with Liquibase owning the schema. |
+| `frontend/` | Merchant UI and demo simulator (coming next). |
+
+`compose.demo.yml` and CI live at the repo root. **All backend commands below run from
+`backend/`** unless shown otherwise.
 
 ## Run
 
@@ -16,11 +22,12 @@ psql -d disputes -c "CREATE ROLE dispute_resolver LOGIN PASSWORD 'dispute_resolv
 psql -d disputes -c "GRANT ALL PRIVILEGES ON DATABASE disputes TO dispute_resolver;"
 psql -d disputes -c "GRANT ALL ON SCHEMA public TO dispute_resolver;"
 
+cd backend
 ./mvnw spring-boot:run
 ```
 
 Starts on http://localhost:8080. Liquibase runs its changelog
-(`src/main/resources/db/changelog`) on startup; Hibernate only validates
+(`backend/src/main/resources/db/changelog`) on startup; Hibernate only validates
 entities against it (`ddl-auto=validate`), it never generates DDL.
 
 ## Endpoints
@@ -77,15 +84,15 @@ The demo profile binds to `127.0.0.1` and uses its own Postgres database on port
 touches the `disputes` dev database or the test database.
 
 ```bash
-# Start (Docker Desktop must be running)
+# From the repo root. Start (Docker Desktop must be running):
 docker compose -f compose.demo.yml up -d --wait
-./mvnw spring-boot:run -Dspring-boot.run.profiles=demo   # Liquibase builds the schema
+(cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=demo)   # Liquibase builds the schema
 
 # Stop (data kept)
 docker compose -f compose.demo.yml down
 
 # Reset (deletes all demo data and demo uploads)
-docker compose -f compose.demo.yml down -v && rm -rf uploads-demo
+docker compose -f compose.demo.yml down -v && rm -rf backend/uploads-demo
 ```
 
 Use fresh references (order number, card reference) for each scenario run. Reusing an order
@@ -100,7 +107,7 @@ curl -X POST localhost:8080/api/disputes -H 'Content-Type: application/json' \
 curl -X POST localhost:8080/api/disputes/<id>/evidence -F file=@receipt.pdf -F description="Courier receipt"
 ```
 
-Evidence files are written to `uploads/` (configurable via `app.evidence.upload-dir`, git-ignored); max 10MB.
+Evidence files are written to `backend/uploads/` (configurable via `app.evidence.upload-dir`, git-ignored); max 10MB.
 
 ## Moniepoint purchase-event receiver (local prototype)
 
@@ -123,7 +130,7 @@ formatted provider timestamps stay in the original JSON until their timezone is 
 
 ### Try locally
 
-In the terminal used to start the app (and the terminal used to send the sample):
+In the terminal used to start the app (and the terminal used to send the sample), both in `backend/`:
 
 ```bash
 # Synthetic local settings only. Use the real subscription secret/business ID for a provider test.

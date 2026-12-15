@@ -26,7 +26,7 @@ document are from one specific run — **rerunning the commands below generates 
 since nothing here is seeded or fixed; capture the new ids from each response if you
 rerun it. With the app running locally (`DB_URL`/`DB_USERNAME`/`DB_PASSWORD` or the
 defaults in `application.properties`, `MONIEPOINT_WEBHOOK_SECRET`/`MONIEPOINT_BUSINESS_ID`
-set, same as the main README):
+set, same as the main README), run these from the `backend/` folder:
 
 ```bash
 # 1. Create the dispute
