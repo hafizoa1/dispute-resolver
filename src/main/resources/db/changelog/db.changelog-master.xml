@@ -12,5 +12,7 @@
     <include file="db/changelog/005-add-dispute-provider-case-details.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/006-add-dispute-defence-text.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/007-create-defence-approvals.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/008-add-dispute-reason-and-evidence-delivery-declaration.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/009-create-till-orders.xml" relativeToChangelogFile="false"/>
 
 </databaseChangeLog>

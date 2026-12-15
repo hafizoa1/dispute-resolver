@@ -13,6 +13,9 @@ import com.hafiz.disputeresolver.dto.EvidenceResponse;
 import com.hafiz.disputeresolver.dto.PaymentEventSummary;
 import com.hafiz.disputeresolver.dto.ReviewGap;
 import com.hafiz.disputeresolver.dto.ReviewResponse;
+import com.hafiz.disputeresolver.dto.TillOrderResponse;
+import com.hafiz.disputeresolver.dto.TillReceiptLookup;
+import com.hafiz.disputeresolver.model.DisputeReason;
 import org.springframework.stereotype.Service;
 
 // Reuses CaseService for everything - dispute/payment/evidence lookup, 404 on a missing
@@ -48,7 +51,8 @@ public class ReviewService {
         String draftText = renderDraftText(caseResponse, citations, gaps, fileNamesById);
 
         return new ReviewResponse(caseResponse.dispute(), caseResponse.paymentEvents(),
-                caseResponse.paymentEventConflict(), citations, gaps, SCOPE_DISCLAIMER, draftText);
+                caseResponse.paymentEventConflict(), caseResponse.tillReceipt(), citations, gaps, SCOPE_DISCLAIMER,
+                draftText);
     }
 
     private EvidenceCitation toCitation(EvidenceResponse evidence, String disputeTransactionReference) {
@@ -57,7 +61,7 @@ public class ReviewService {
                 ? null
                 : documentedReference.equals(disputeTransactionReference);
         return new EvidenceCitation(evidence.id(), evidence.fileName(), evidence.observationText(),
-                documentedReference, referenceMatches);
+                documentedReference, referenceMatches, evidence.showsServiceDelivered());
     }
 
     private List<ReviewGap> computeGaps(CaseResponse caseResponse, List<EvidenceCitation> citations) {
@@ -120,6 +124,9 @@ public class ReviewService {
         }
         text.append('\n');
 
+        renderTillReceipt(text, caseResponse);
+        text.append('\n');
+
         text.append("EVIDENCE\n");
         if (citations.isEmpty()) {
             text.append("No evidence has been attached to this dispute.\n");
@@ -145,6 +152,10 @@ public class ReviewService {
                 } else {
                     text.append("   Merchant states: \"").append(citation.observationText()).append("\"\n");
                 }
+                if (Boolean.TRUE.equals(citation.showsServiceDelivered())) {
+                    text.append("   Merchant declares this record shows the service was provided"
+                            + " (declaration only, not checked by this system).\n");
+                }
             }
         }
         text.append('\n');
@@ -165,5 +176,31 @@ public class ReviewService {
         }
 
         return text.toString();
+    }
+
+    // The disputed card amount and the receipt total are always printed on separate
+    // lines - a split card/cash order must never read as a larger card charge.
+    private void renderTillReceipt(StringBuilder text, CaseResponse caseResponse) {
+        TillReceiptLookup till = caseResponse.tillReceipt();
+        text.append("TILL RECEIPT\n");
+        text.append("Disputed card amount: ").append(till.disputedCardAmountMinor()).append(' ')
+                .append(till.disputedCurrency()).append(" (minor units)\n");
+        if (till.status() == TillReceiptLookup.Status.MATCHED) {
+            TillOrderResponse receipt = till.receipt();
+            text.append("Matched by the card reference the till recorded: order ").append(receipt.orderNumber())
+                    .append(" [till order ").append(receipt.id()).append("], closed ")
+                    .append(receipt.closedAt() == null ? "time not recorded" : receipt.closedAt().toString())
+                    .append('\n');
+            text.append("Receipt total: ").append(receipt.totalMinor()).append(' ').append(receipt.currency())
+                    .append(" (minor units) - paid ").append(receipt.cardAmountMinor()).append(" by card (ref ")
+                    .append(receipt.cardTransactionReference()).append("), ").append(receipt.cashAmountMinor())
+                    .append(" in cash\n");
+        } else {
+            text.append("NEEDS REVIEW: ").append(till.reason()).append('\n');
+        }
+        if (caseResponse.dispute().reasonCode() == DisputeReason.SERVICE_NOT_RECEIVED) {
+            text.append("The till receipt and card payment show an order was recorded and paid; they do not show"
+                    + " that the meal or service was provided.\n");
+        }
     }
 }

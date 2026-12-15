@@ -10,7 +10,7 @@ import java.util.UUID;
 // false - a reference was supplied and it differs.
 // This only checks the entered metadata against Dispute.transactionReference - it says
 // nothing about whether observationText's content actually supports anything. That
-// stays a human-review question.
+// stays a human-review question. showsServiceDelivered is passed through as declared.
 public record EvidenceCitation(UUID evidenceId, String fileName, String observationText,
-        String documentedTransactionReference, Boolean referenceMatches) {
+        String documentedTransactionReference, Boolean referenceMatches, Boolean showsServiceDelivered) {
 }

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+
+    <!-- Both nullable. reason_code: existing disputes have no structured reason, and a
+         null reason imposes no reason-specific approval rule. shows_service_delivered:
+         the merchant's own declaration on an observation - unverified, never inferred. -->
+    <changeSet id="008-add-dispute-reason-and-evidence-delivery-declaration" author="hafiz">
+        <addColumn tableName="disputes">
+            <column name="reason_code" type="VARCHAR(40)"/>
+        </addColumn>
+        <addColumn tableName="evidence">
+            <column name="shows_service_delivered" type="BOOLEAN"/>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

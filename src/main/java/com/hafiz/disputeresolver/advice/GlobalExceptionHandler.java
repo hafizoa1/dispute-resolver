@@ -3,6 +3,7 @@ package com.hafiz.disputeresolver.advice;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import com.hafiz.disputeresolver.exception.DefenceApprovalBlockedException;
 import com.hafiz.disputeresolver.exception.DefenceApprovalNotFoundException;
 import com.hafiz.disputeresolver.exception.DefenceContentChangedException;
 import com.hafiz.disputeresolver.exception.DefenceNotSavedException;
@@ -59,6 +60,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleDefenceContentChanged(DefenceContentChangedException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
         problem.setTitle("Defence content changed");
+        return problem;
+    }
+
+    @ExceptionHandler(DefenceApprovalBlockedException.class)
+    public ProblemDetail handleDefenceApprovalBlocked(DefenceApprovalBlockedException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
+        problem.setTitle("Defence approval blocked");
+        problem.setProperty("blockers", ex.getBlockers());
         return problem;
     }
 

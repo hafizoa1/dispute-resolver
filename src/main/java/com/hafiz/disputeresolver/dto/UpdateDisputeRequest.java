@@ -2,6 +2,7 @@ package com.hafiz.disputeresolver.dto;
 
 import java.time.Instant;
 
+import com.hafiz.disputeresolver.model.DisputeReason;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 
@@ -13,5 +14,6 @@ public record UpdateDisputeRequest(
         @Pattern(regexp = "(?s).*\\S.*", message = "must not be blank") String description,
         @Pattern(regexp = "(?s).*\\S.*", message = "must not be blank") String providerDisputeReference,
         @Pattern(regexp = "(?s).*\\S.*", message = "must not be blank") String customerClaim,
-        Instant responseDueAt) {
+        Instant responseDueAt,
+        DisputeReason reasonCode) {
 }

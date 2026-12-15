@@ -52,6 +52,11 @@ public class Evidence {
     @Column(columnDefinition = "text")
     private String documentedTransactionReference;
 
+    // The merchant's declaration that this record shows the service was provided.
+    // Unverified - the system never reads the file to decide this. null = not declared.
+    @Column(name = "shows_service_delivered")
+    private Boolean showsServiceDelivered;
+
     public Evidence(UUID id, Dispute dispute, String fileName, String contentType, long sizeBytes,
             String description) {
         this.id = id;
@@ -63,7 +68,14 @@ public class Evidence {
     }
 
     public void recordObservation(String observationText, String documentedTransactionReference) {
+        recordObservation(observationText, documentedTransactionReference, null);
+    }
+
+    // A full replace, like the PUT that calls it: omitting the declaration clears it.
+    public void recordObservation(String observationText, String documentedTransactionReference,
+            Boolean showsServiceDelivered) {
         this.observationText = observationText;
         this.documentedTransactionReference = documentedTransactionReference;
+        this.showsServiceDelivered = showsServiceDelivered;
     }
 }

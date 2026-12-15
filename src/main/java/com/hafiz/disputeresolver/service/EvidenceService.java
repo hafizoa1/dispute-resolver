@@ -74,7 +74,8 @@ public class EvidenceService {
     @Transactional
     public EvidenceResponse saveObservation(UUID disputeId, UUID evidenceId, SaveObservationRequest request) {
         Evidence evidence = findEvidenceForDispute(disputeId, evidenceId);
-        evidence.recordObservation(request.observationText(), request.documentedTransactionReference());
+        evidence.recordObservation(request.observationText(), request.documentedTransactionReference(),
+                request.showsServiceDelivered());
         return EvidenceResponse.from(evidenceRepository.saveAndFlush(evidence));
     }
 

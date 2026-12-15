@@ -16,11 +16,15 @@ import com.hafiz.disputeresolver.dto.DisputeResponse;
 import com.hafiz.disputeresolver.dto.EvidenceCitation;
 import com.hafiz.disputeresolver.dto.EvidencePreviewItem;
 import com.hafiz.disputeresolver.dto.ReviewResponse;
+import com.hafiz.disputeresolver.dto.TillOrderResponse;
+import com.hafiz.disputeresolver.dto.TillReceiptLookup;
+import com.hafiz.disputeresolver.exception.DefenceApprovalBlockedException;
 import com.hafiz.disputeresolver.exception.DefenceApprovalNotFoundException;
 import com.hafiz.disputeresolver.exception.DefenceContentChangedException;
 import com.hafiz.disputeresolver.exception.DefenceNotSavedException;
 import com.hafiz.disputeresolver.exception.EvidenceNotFoundException;
 import com.hafiz.disputeresolver.model.DefenceApproval;
+import com.hafiz.disputeresolver.model.DisputeReason;
 import com.hafiz.disputeresolver.repository.DefenceApprovalRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,6 +65,11 @@ public class DefenceApprovalService {
         DefencePreview freshPreview = buildPreview(disputeId, evidenceIds);
         if (!freshPreview.fingerprint().equals(fingerprint)) {
             throw new DefenceContentChangedException(disputeId);
+        }
+        // After the stale-preview check: a changed preview is always a 409 first, so the
+        // caller re-previews and sees the current blockers before anything else.
+        if (!freshPreview.approvalBlockers().isEmpty()) {
+            throw new DefenceApprovalBlockedException(disputeId, freshPreview.approvalBlockers());
         }
 
         // Stored and returned from the exact same JsonNode, so the response an approver
@@ -104,14 +113,37 @@ public class DefenceApprovalService {
             byte[] content = evidenceService.readAttachmentBytes(disputeId, evidenceId);
             items.add(new EvidencePreviewItem(evidenceId, citation.fileName(), citation.observationText(),
                     citation.documentedTransactionReference(), citation.referenceMatches(),
-                    new String(content, StandardCharsets.UTF_8)));
+                    citation.showsServiceDelivered(), new String(content, StandardCharsets.UTF_8)));
         }
 
-        String fingerprint = computeFingerprint(dispute, items);
-        return new DefencePreview(disputeId, dispute, items, review.gaps(), review.scopeDisclaimer(), fingerprint);
+        String fingerprint = computeFingerprint(dispute, review.tillReceipt(), items);
+        return new DefencePreview(disputeId, dispute, review.tillReceipt(), items, review.gaps(),
+                approvalBlockers(dispute, items), review.scopeDisclaimer(), fingerprint);
     }
 
-    private String computeFingerprint(DisputeResponse dispute, List<EvidencePreviewItem> items) {
+    // Reason-specific rule, applied only to SERVICE_NOT_RECEIVED disputes. The matched
+    // till receipt and the card payment show an order was paid for - not that it was
+    // served - so neither counts. At least one selected evidence item must carry the
+    // merchant's declaration that it shows the service was provided, for this dispute's
+    // own transaction reference. That declaration is the merchant's claim, not something
+    // this system verifies.
+    private List<String> approvalBlockers(DisputeResponse dispute, List<EvidencePreviewItem> items) {
+        if (dispute.reasonCode() != DisputeReason.SERVICE_NOT_RECEIVED) {
+            return List.of();
+        }
+        boolean hasDeliveryEvidence = items.stream().anyMatch(item ->
+                Boolean.TRUE.equals(item.showsServiceDelivered()) && Boolean.TRUE.equals(item.referenceMatches()));
+        if (hasDeliveryEvidence) {
+            return List.of();
+        }
+        return List.of("This dispute says the service was not received. The till receipt and card payment show"
+                + " the order was paid for, not that it was provided. Select at least one evidence item whose"
+                + " observation declares it shows the service was provided (showsServiceDelivered: true) and"
+                + " whose documented reference matches " + dispute.transactionReference() + ".");
+    }
+
+    private String computeFingerprint(DisputeResponse dispute, TillReceiptLookup till,
+            List<EvidencePreviewItem> items) {
         StringBuilder canonical = new StringBuilder();
         canonical.append("dispute:").append(dispute.id()).append('\n');
         canonical.append("transactionReference:").append(dispute.transactionReference()).append('\n');
@@ -123,12 +155,27 @@ public class DefenceApprovalService {
         canonical.append("customerClaim:").append(dispute.customerClaim()).append('\n');
         canonical.append("responseDueAt:").append(dispute.responseDueAt()).append('\n');
         canonical.append("defenceText:").append(dispute.defenceText()).append('\n');
+        canonical.append("reasonCode:").append(dispute.reasonCode()).append('\n');
+        canonical.append("tillReceiptStatus:").append(till.status()).append('\n');
+        canonical.append("tillReceiptReason:").append(till.reason()).append('\n');
+        TillOrderResponse receipt = till.receipt();
+        if (receipt != null) {
+            canonical.append("tillOrder:").append(receipt.id()).append('\n');
+            canonical.append("orderNumber:").append(receipt.orderNumber()).append('\n');
+            canonical.append("totalMinor:").append(receipt.totalMinor()).append('\n');
+            canonical.append("cardAmountMinor:").append(receipt.cardAmountMinor()).append('\n');
+            canonical.append("cashAmountMinor:").append(receipt.cashAmountMinor()).append('\n');
+            canonical.append("receiptCurrency:").append(receipt.currency()).append('\n');
+            canonical.append("cardTransactionReference:").append(receipt.cardTransactionReference()).append('\n');
+            canonical.append("closedAt:").append(receipt.closedAt()).append('\n');
+        }
         for (EvidencePreviewItem item : items) {
             canonical.append("evidence:").append(item.evidenceId()).append('\n');
             canonical.append("fileName:").append(item.fileName()).append('\n');
             canonical.append("observationText:").append(item.observationText()).append('\n');
             canonical.append("documentedTransactionReference:").append(item.documentedTransactionReference())
                     .append('\n');
+            canonical.append("showsServiceDelivered:").append(item.showsServiceDelivered()).append('\n');
             canonical.append("attachmentContent:").append(item.attachmentContent()).append('\n');
         }
         try {

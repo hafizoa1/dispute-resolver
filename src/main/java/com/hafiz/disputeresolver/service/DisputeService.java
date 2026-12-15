@@ -28,6 +28,7 @@ public class DisputeService {
                 request.description());
         dispute.recordProviderCaseDetails(request.providerDisputeReference(), request.customerClaim(),
                 request.responseDueAt());
+        dispute.recordReason(request.reasonCode());
         return DisputeResponse.from(disputeRepository.saveAndFlush(dispute));
     }
 
@@ -49,6 +50,7 @@ public class DisputeService {
                 request.description());
         dispute.recordProviderCaseDetails(request.providerDisputeReference(), request.customerClaim(),
                 request.responseDueAt());
+        dispute.recordReason(request.reasonCode());
         return DisputeResponse.from(disputeRepository.saveAndFlush(dispute));
     }
 

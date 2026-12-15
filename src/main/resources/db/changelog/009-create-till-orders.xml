@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+
+    <!-- Synthetic till records (DR-03). Field names are placeholders until a real
+         merchant sale is verified. A till order links to a card payment only through
+         card_transaction_reference, the reference the till recorded for the card part
+         of the payment - nothing links by amount or date. Nullable: a till may not have
+         recorded one, and that order then cannot be linked. -->
+    <changeSet id="009-create-till-orders" author="hafiz">
+        <createTable tableName="till_orders">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="business_id" type="BIGINT"><constraints nullable="false"/></column>
+            <column name="order_number" type="TEXT"><constraints nullable="false"/></column>
+            <column name="total_minor" type="BIGINT"><constraints nullable="false"/></column>
+            <column name="card_amount_minor" type="BIGINT"><constraints nullable="false"/></column>
+            <column name="cash_amount_minor" type="BIGINT"><constraints nullable="false"/></column>
+            <column name="currency" type="VARCHAR(3)"><constraints nullable="false"/></column>
+            <column name="card_transaction_reference" type="TEXT"/>
+            <column name="closed_at" type="TIMESTAMP WITH TIME ZONE"/>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE"><constraints nullable="false"/></column>
+        </createTable>
+        <addUniqueConstraint tableName="till_orders" columnNames="business_id, order_number"
+                             constraintName="uk_till_orders_business_order_number"/>
+        <createIndex indexName="idx_till_orders_business_card_reference" tableName="till_orders">
+            <column name="business_id"/>
+            <column name="card_transaction_reference"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

@@ -61,6 +61,12 @@ public class Dispute {
     @Column(columnDefinition = "text")
     private String defenceText;
 
+    // Nullable: disputes created before this field (or without a structured reason in
+    // the notice) have none, and get no reason-specific approval rule.
+    @Enumerated(EnumType.STRING)
+    @Column(length = 40)
+    private DisputeReason reasonCode;
+
     public Dispute(String transactionReference, Long amountMinor, String currency, String description) {
         this.id = UUID.randomUUID();
         this.transactionReference = transactionReference;
@@ -103,6 +109,13 @@ public class Dispute {
 
     // Dedicated save action, not a partial update - the merchant always sends the
     // full text, and resaving simply overwrites whatever draft was there before.
+    // "If supplied, set" - same create/update sharing as recordProviderCaseDetails.
+    public void recordReason(DisputeReason reasonCode) {
+        if (reasonCode != null) {
+            this.reasonCode = reasonCode;
+        }
+    }
+
     public void recordDefenceText(String defenceText) {
         this.defenceText = defenceText;
     }

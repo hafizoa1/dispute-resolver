@@ -33,6 +33,37 @@ entities against it (`ddl-auto=validate`), it never generates DDL.
 | PATCH  | `/api/disputes/{id}`           | Update any of `transactionReference`, `amountMinor`, `currency`, `description`                 |
 | POST   | `/api/disputes/{id}/evidence`  | Upload evidence (multipart: `file`, optional `description`) |
 | GET    | `/api/disputes/{id}/evidence`  | List a dispute's evidence                           |
+| PUT    | `/api/disputes/{id}/evidence/{evidenceId}/observation` | Merchant observation: `observationText`, `documentedTransactionReference`, optional `showsServiceDelivered` |
+| GET    | `/api/disputes/{id}/evidence/{evidenceId}/file` | Download/preview an evidence file |
+| GET    | `/api/disputes/{id}/case`      | Dispute + payment events + till receipt lookup + evidence |
+| GET    | `/api/disputes/{id}/review`    | Gaps and plain-text draft                           |
+| PUT    | `/api/disputes/{id}/defence`   | Save the merchant's defence text                    |
+| POST   | `/api/disputes/{id}/defence/preview` | Preview content to approve (`evidenceIds`), with fingerprint and `approvalBlockers` |
+| POST   | `/api/disputes/{id}/defence/approve` | Approve a current preview (`evidenceIds`, `fingerprint`): 409 if stale, 422 if blocked |
+| GET    | `/api/disputes/{id}/defence/approvals/{approvalId}` | Frozen approved snapshot             |
+| POST   | `/api/till-orders`             | Seed a synthetic till order for the configured business |
+
+`POST`/`PATCH /api/disputes` also accept `providerDisputeReference`, `customerClaim`,
+`responseDueAt` and `reasonCode` (`SERVICE_NOT_RECEIVED` or `OTHER`).
+
+## Till receipt lookup (DR-03, synthetic)
+
+The case view and review resolve **dispute → card payment → till receipt** within the
+configured business. The dispute's `transactionReference` selects the card payment events. The
+till order whose `cardTransactionReference` equals that reference is the receipt. The result is
+`MATCHED` only when there is at least one `APPROVED` payment event, no conflicting events, and
+exactly one till order with that reference. Anything else is `NEEDS_REVIEW` with a reason and no
+receipt. Nothing is ever linked by amount or date. The disputed card amount and the receipt
+total (card + cash) are reported separately.
+
+For `SERVICE_NOT_RECEIVED` disputes, approval is refused (422, nothing saved) unless at least
+one selected evidence item has `showsServiceDelivered: true` and a documented reference matching
+the dispute's. The matched receipt and payment never count on their own. That flag is the
+merchant's declaration and is not verified. Other reasons, and disputes with no `reasonCode`,
+are unaffected.
+
+Till orders are seeded through `POST /api/till-orders`, not a POS integration. Field names are
+placeholders until a real merchant sale and dispute notice are verified.
 
 ```bash
 curl -X POST localhost:8080/api/disputes -H 'Content-Type: application/json' \

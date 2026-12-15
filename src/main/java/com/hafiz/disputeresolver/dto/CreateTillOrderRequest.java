@@ -1,0 +1,22 @@
+package com.hafiz.disputeresolver.dto;
+
+import java.time.Instant;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
+
+// Synthetic till-order seed (DR-03). Always written into the configured business.
+// cardAmountMinor + cashAmountMinor must equal totalMinor; a cardTransactionReference
+// is only accepted when part of the order was paid by card.
+public record CreateTillOrderRequest(
+        @NotBlank String orderNumber,
+        @NotNull @Positive Long totalMinor,
+        @NotNull @PositiveOrZero Long cardAmountMinor,
+        @NotNull @PositiveOrZero Long cashAmountMinor,
+        @NotNull @Pattern(regexp = "[A-Z]{3}", message = "must be a 3-letter ISO 4217 code, e.g. NGN") String currency,
+        @Pattern(regexp = "(?s).*\\S.*", message = "must not be blank") String cardTransactionReference,
+        Instant closedAt) {
+}

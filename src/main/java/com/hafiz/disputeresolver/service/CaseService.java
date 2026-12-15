@@ -12,6 +12,7 @@ import com.hafiz.disputeresolver.moniepoint.MoniepointPurchaseEventQueryReposito
 import com.hafiz.disputeresolver.moniepoint.MoniepointPurchaseEventRecord;
 import com.hafiz.disputeresolver.moniepoint.WebhookException;
 import com.hafiz.disputeresolver.repository.EvidenceRepository;
+import com.hafiz.disputeresolver.till.TillOrderService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -24,13 +25,16 @@ public class CaseService {
     private final DisputeService disputeService;
     private final MoniepointPurchaseEventQueryRepository purchaseEventRepository;
     private final EvidenceRepository evidenceRepository;
+    private final TillOrderService tillOrderService;
     private final String businessId;
 
     public CaseService(DisputeService disputeService, MoniepointPurchaseEventQueryRepository purchaseEventRepository,
-            EvidenceRepository evidenceRepository, @Value("${app.moniepoint.business-id:}") String businessId) {
+            EvidenceRepository evidenceRepository, TillOrderService tillOrderService,
+            @Value("${app.moniepoint.business-id:}") String businessId) {
         this.disputeService = disputeService;
         this.purchaseEventRepository = purchaseEventRepository;
         this.evidenceRepository = evidenceRepository;
+        this.tillOrderService = tillOrderService;
         this.businessId = businessId;
     }
 
@@ -49,8 +53,11 @@ public class CaseService {
                 .map(EvidenceResponse::from)
                 .toList();
 
-        return new CaseResponse(DisputeResponse.from(dispute),
-                events.stream().map(PaymentEventSummary::from).toList(), hasConflict(events), evidence);
+        DisputeResponse disputeResponse = DisputeResponse.from(dispute);
+        List<PaymentEventSummary> paymentEvents = events.stream().map(PaymentEventSummary::from).toList();
+        boolean conflict = hasConflict(events);
+        return new CaseResponse(disputeResponse, paymentEvents, conflict,
+                tillOrderService.lookup(disputeResponse, paymentEvents, conflict), evidence);
     }
 
     // A conflict is two events disagreeing on a field they both actually have a
