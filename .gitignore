@@ -35,3 +35,7 @@ build/
 ### Local evidence uploads ###
 uploads/
 uploads-demo/
+
+### Frontend ###
+node_modules/
+frontend/dist/

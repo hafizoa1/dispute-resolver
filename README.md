@@ -3,10 +3,23 @@
 | Folder | What |
 |---|---|
 | `backend/` | Spring Boot API (Java 17, Maven). Postgres, with Liquibase owning the schema. |
-| `frontend/` | Merchant UI and demo simulator (coming next). |
+| `frontend/` | Merchant case page (React, TypeScript, Vite). Demo simulator to follow. |
 
 `compose.demo.yml` and CI live at the repo root. **All backend commands below run from
 `backend/`** unless shown otherwise.
+
+## Frontend
+
+With the backend running on port 8080:
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173, /api is proxied to Spring
+npm run lint && npm run build   # lint, typecheck and production build
+```
+
+Open a case at `http://localhost:5173/disputes/<disputeId>`. There's no inbox yet.
 
 ## Run
 

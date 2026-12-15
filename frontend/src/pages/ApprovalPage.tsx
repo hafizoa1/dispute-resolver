@@ -1,0 +1,61 @@
+import { Link, useParams } from 'react-router-dom';
+import { useApproval } from '../api/queries';
+import type { DefenceApproval } from '../api/types';
+import { AttachmentPreview } from '../components/AttachmentPreview';
+import { ErrorMessage } from '../components/ErrorMessage';
+import { TillReceiptCard } from '../components/TillReceiptCard';
+import { dateTime } from '../lib/format';
+import { NotFoundPage } from './NotFoundPage';
+
+export function ApprovalPage() {
+  const { disputeId, approvalId } = useParams();
+  if (!disputeId || !approvalId) {
+    return <NotFoundPage />;
+  }
+  return <ApprovalLoader disputeId={disputeId} approvalId={approvalId} />;
+}
+
+function ApprovalLoader({ disputeId, approvalId }: { disputeId: string; approvalId: string }) {
+  const { data: approval, error } = useApproval(disputeId, approvalId);
+
+  if (error) {
+    return <ErrorMessage error={error} />;
+  }
+  if (!approval) {
+    return <p>Loading approval…</p>;
+  }
+  return <ApprovalView disputeId={disputeId} approval={approval} />;
+}
+
+// Shows only what the server stored at approval time. Later edits to the case cannot
+// change anything on this page.
+function ApprovalView({ disputeId, approval }: { disputeId: string; approval: DefenceApproval }) {
+  const { id, approvedAt, fingerprint, snapshot } = approval;
+  const { dispute, tillReceipt, evidence, scopeDisclaimer } = snapshot;
+
+  return (
+    <section className="stack">
+      <p><Link to={`/disputes/${disputeId}`}>Back to the case</Link></p>
+      <h1>Approved defence</h1>
+      <p className="hint">This is a frozen snapshot. Later edits to the case don't change it.</p>
+      <dl>
+        <dt>Approved</dt>
+        <dd>{dateTime(approvedAt)}</dd>
+        <dt>Approval ID</dt>
+        <dd>{id}</dd>
+        <dt>Fingerprint</dt>
+        <dd><code>{fingerprint}</code></dd>
+      </dl>
+      <h2>Defence text</h2>
+      <blockquote>{dispute.defenceText}</blockquote>
+      <TillReceiptCard lookup={tillReceipt} />
+      <h2>Evidence ({evidence.length})</h2>
+      <ul className="stack">
+        {evidence.map((item) => (
+          <AttachmentPreview key={item.evidenceId} disputeId={disputeId} item={item} />
+        ))}
+      </ul>
+      <p className="hint">{scopeDisclaimer}</p>
+    </section>
+  );
+}

@@ -1,0 +1,38 @@
+import type { Dispute, DisputeReason } from '../api/types';
+import { dateTime } from '../lib/format';
+
+const REASON_LABELS: Record<DisputeReason, string> = {
+  SERVICE_NOT_RECEIVED: 'Service not received',
+  OTHER: 'Other',
+};
+
+function reasonLabel(reason: DisputeReason | null): string {
+  if (!reason) {
+    return 'not recorded';
+  }
+  return REASON_LABELS[reason];
+}
+
+export function DisputeSummary({ dispute }: { dispute: Dispute }) {
+  const {
+    id, providerDisputeReference, customerClaim, reasonCode, status, responseDueAt, transactionReference,
+  } = dispute;
+
+  return (
+    <section>
+      <h1>Dispute {providerDisputeReference ?? id}</h1>
+      <dl>
+        <dt>Customer claim</dt>
+        <dd>{customerClaim ?? 'not recorded'}</dd>
+        <dt>Reason</dt>
+        <dd>{reasonLabel(reasonCode)}</dd>
+        <dt>Status</dt>
+        <dd>{status}</dd>
+        <dt>Response deadline</dt>
+        <dd>{dateTime(responseDueAt)}</dd>
+        <dt>Card payment reference</dt>
+        <dd>{transactionReference}</dd>
+      </dl>
+    </section>
+  );
+}
