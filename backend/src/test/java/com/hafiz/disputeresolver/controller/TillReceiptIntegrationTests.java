@@ -97,7 +97,15 @@ class TillReceiptIntegrationTests {
         jdbc.update("DELETE FROM moniepoint_purchase_events WHERE webhook_id LIKE 'dr03-%' OR webhook_id LIKE 'demo-%'");
     }
 
-    // ---- Demo profile: server-side signed card payment ---------------------------------
+    // ---- Demo profile: status and server-side signed card payment ----------------------
+
+    @Test
+    void demoStatusConfirmsDemoMode() throws Exception {
+        JsonNode status = getJson("/api/demo/status");
+
+        assertThat(status.get("demoMode").asBoolean()).isTrue();
+        assertThat(status.get("businessId").asString()).isEqualTo("123");
+    }
 
     @Test
     void demoCardPaymentIsSignedServerSideAndFeedsTheLookup() throws Exception {

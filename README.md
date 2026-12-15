@@ -21,6 +21,11 @@ npm run lint && npm run build   # lint, typecheck and production build
 
 Open a case at `http://localhost:5173/disputes/<disputeId>`. There's no inbox yet.
 
+**Simulator** (`http://localhost:5173/simulator`): preset scenarios that create a till order, a
+server-signed card payment and a dispute notice with fresh references, then link to the
+merchant case. It only works when the backend runs with the `demo` profile (see "Demo sandbox"
+below); otherwise it says demo mode is off.
+
 ## Run
 
 Needs a local Postgres with a `disputes` database and a `dispute_resolver` role

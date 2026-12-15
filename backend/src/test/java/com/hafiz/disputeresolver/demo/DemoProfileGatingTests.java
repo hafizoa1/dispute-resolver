@@ -39,6 +39,16 @@ class DemoProfileGatingTests {
     void seedToolsAreNotRegisteredOutsideTheDemoProfile() {
         assertThat(context.getBeanNamesForType(TillOrderController.class)).isEmpty();
         assertThat(context.getBeanNamesForType(DemoCardPaymentController.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(DemoStatusController.class)).isEmpty();
+    }
+
+    @Test
+    void demoStatusIsNotFoundOutsideTheDemoProfile() throws Exception {
+        HttpResponse<String> status = client.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/demo/status")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+
+        assertThat(status.statusCode()).isEqualTo(404);
     }
 
     @Test

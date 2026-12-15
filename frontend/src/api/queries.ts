@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, hasStatus } from './client';
 import type { DefenceApproval } from './types';
+import type { Scenario } from '../lib/scenarios';
 
 export const disputeKeys = {
   case: (disputeId: string) => ['disputes', disputeId, 'case'] as const,
@@ -15,6 +16,15 @@ export function useCaseView(disputeId: string) {
 
 export function useReview(disputeId: string) {
   return useQuery({ queryKey: disputeKeys.review(disputeId), queryFn: () => api.getReview(disputeId) });
+}
+
+// 404 means demo mode is off - an answer, not a failure, so it's never retried.
+export function useDemoStatus() {
+  return useQuery({ queryKey: ['demo', 'status'], queryFn: api.getDemoStatus });
+}
+
+export function useRunScenario() {
+  return useMutation({ mutationFn: (scenario: Scenario) => scenario.run() });
 }
 
 // An approval is a frozen snapshot: once loaded it can never change, so never refetch it.

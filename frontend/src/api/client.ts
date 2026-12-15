@@ -1,5 +1,6 @@
 import type {
-  CaseView, DefenceApproval, DefencePreview, Dispute, Evidence, Problem, Review,
+  CaseView, CreateDisputeInput, CreateTillOrderInput, DefenceApproval, DefencePreview, DemoCardPaymentInput,
+  DemoStatus, Dispute, Evidence, Problem, Review, TillOrder,
 } from './types';
 
 // Every non-2xx response becomes an ApiError carrying the server's ProblemDetail, so
@@ -65,4 +66,12 @@ export const api = {
 
   getApproval: (id: string, approvalId: string) =>
     request<DefenceApproval>(`${disputes(id)}/defence/approvals/${approvalId}`),
+
+  createDispute: (input: CreateDisputeInput) => request<Dispute>('/api/disputes', json('POST', input)),
+
+  // Demo profile only. Outside it these paths don't exist (404).
+  getDemoStatus: () => request<DemoStatus>('/api/demo/status'),
+  createTillOrder: (input: CreateTillOrderInput) => request<TillOrder>('/api/till-orders', json('POST', input)),
+  sendDemoCardPayment: (input: DemoCardPaymentInput) =>
+    request<{ webhookId: string }>('/api/demo/card-payments', json('POST', input)),
 };

@@ -126,6 +126,41 @@ export interface DefenceApproval {
   snapshot: DefencePreview;
 }
 
+// ---- Requests ----------------------------------------------------------------------
+
+export interface CreateDisputeInput {
+  transactionReference: string;
+  amountMinor: number;
+  currency: string;
+  description: string;
+  providerDisputeReference?: string;
+  customerClaim?: string;
+  reasonCode?: DisputeReason;
+}
+
+// ---- Demo profile only (simulator) ------------------------------------------------
+
+export interface DemoStatus {
+  demoMode: boolean;
+  businessId: string;
+}
+
+export interface CreateTillOrderInput {
+  orderNumber: string;
+  totalMinor: number;
+  cardAmountMinor: number;
+  cashAmountMinor: number;
+  currency: string;
+  cardTransactionReference: string | null;
+  closedAt: string;
+}
+
+export interface DemoCardPaymentInput {
+  transactionReference: string;
+  amount: number;
+  transactionStatus?: string;
+}
+
 // Spring's ProblemDetail error body, plus the extra properties this API adds.
 export interface Problem {
   status: number;
