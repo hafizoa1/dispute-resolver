@@ -65,6 +65,32 @@ are unaffected.
 Till orders are seeded through `POST /api/till-orders`, not a POS integration. Field names are
 placeholders until a real merchant sale and dispute notice are verified.
 
+## Demo sandbox (local only)
+
+The synthetic seed endpoints exist **only under the `demo` profile**:
+- `POST /api/till-orders` seeds a till order.
+- `POST /api/demo/card-payments` takes `transactionReference`, `amount` and an optional
+  `transactionStatus` (default `APPROVED`). It signs a synthetic purchase server-side and passes
+  it through the real webhook path, so no secret goes to the browser.
+
+The demo profile binds to `127.0.0.1` and uses its own Postgres database on port 5433. It never
+touches the `disputes` dev database or the test database.
+
+```bash
+# Start (Docker Desktop must be running)
+docker compose -f compose.demo.yml up -d --wait
+./mvnw spring-boot:run -Dspring-boot.run.profiles=demo   # Liquibase builds the schema
+
+# Stop (data kept)
+docker compose -f compose.demo.yml down
+
+# Reset (deletes all demo data and demo uploads)
+docker compose -f compose.demo.yml down -v && rm -rf uploads-demo
+```
+
+Use fresh references (order number, card reference) for each scenario run. Reusing an order
+number returns 409.
+
 ```bash
 curl -X POST localhost:8080/api/disputes -H 'Content-Type: application/json' \
   -d '{"transactionReference":"txn_123","amountMinor":4999,"currency":"GBP","description":"Item never arrived"}'

@@ -28,6 +28,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
@@ -41,9 +42,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 // reference only: no order number, no uploaded bill. Every link is resolved by an
 // explicitly recorded reference, never by amount or date.
 //
-// Webhook IDs use a "dr03-" prefix (MoniepointWebhookIntegrationTests clears "test-%")
-// and till orders a "DR03-" prefix, both cleared around every test.
+// Webhook IDs use "dr03-"/"demo-" prefixes (MoniepointWebhookIntegrationTests clears
+// "test-%") and till orders a "DR03-" prefix, all cleared around every test.
+//
+// Runs under the "demo" profile, since the till-order seed endpoint only exists there.
+// The datasource is pointed back at the usual DB_* test database so the demo profile's
+// own database (compose.demo.yml) is never touched by tests.
+@ActiveProfiles("demo")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "spring.datasource.url=${DB_URL:jdbc:postgresql://localhost:5432/disputes}",
+        "spring.datasource.username=${DB_USERNAME:dispute_resolver}",
+        "spring.datasource.password=${DB_PASSWORD:dispute_resolver}",
         "app.moniepoint.webhook-secret=" + TillReceiptIntegrationTests.SECRET,
         "app.moniepoint.business-id=123"
 })
@@ -85,7 +94,27 @@ class TillReceiptIntegrationTests {
     @AfterEach
     void clearDr03Rows() {
         jdbc.update("DELETE FROM till_orders WHERE order_number LIKE 'DR03-%'");
-        jdbc.update("DELETE FROM moniepoint_purchase_events WHERE webhook_id LIKE 'dr03-%'");
+        jdbc.update("DELETE FROM moniepoint_purchase_events WHERE webhook_id LIKE 'dr03-%' OR webhook_id LIKE 'demo-%'");
+    }
+
+    // ---- Demo profile: server-side signed card payment ---------------------------------
+
+    @Test
+    void demoCardPaymentIsSignedServerSideAndFeedsTheLookup() throws Exception {
+        seedDr03TillOrder();
+        HttpResponse<String> payment = postJson("/api/demo/card-payments",
+                "{\"transactionReference\": \"" + CARD_REF + "\", \"amount\": 2000000}");
+        assertThat(payment.statusCode()).as(payment.body()).isEqualTo(201);
+        String webhookId = mapper.readTree(payment.body()).get("webhookId").asString();
+        assertThat(webhookId).startsWith("demo-");
+        UUID disputeId = createServiceNotReceivedDispute(CARD_REF);
+
+        JsonNode case_ = getJson("/api/disputes/" + disputeId + "/case");
+
+        assertThat(case_.get("paymentEvents")).hasSize(1);
+        assertThat(case_.get("paymentEvents").get(0).get("webhookId").asString()).isEqualTo(webhookId);
+        assertThat(case_.get("paymentEvents").get(0).get("transactionStatus").asString()).isEqualTo("APPROVED");
+        assertThat(case_.get("tillReceipt").get("status").asString()).isEqualTo("MATCHED");
     }
 
     // ---- Lookup: dispute -> card payment -> till receipt -------------------------------

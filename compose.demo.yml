@@ -1,0 +1,23 @@
+# Demo database only. Spring runs on the Mac with the "demo" profile; Liquibase builds
+# the schema on startup. Local-only credentials, bound to loopback.
+name: dispute-resolver-demo
+
+services:
+  postgres:
+    image: postgres:16 # same major version as CI
+    environment:
+      POSTGRES_DB: dispute_resolver_demo
+      POSTGRES_USER: dispute_resolver_demo
+      POSTGRES_PASSWORD: demo-local-only
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - demo-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dispute_resolver_demo -d dispute_resolver_demo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  demo-pgdata:

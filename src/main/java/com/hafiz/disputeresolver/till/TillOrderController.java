@@ -6,13 +6,16 @@ import com.hafiz.disputeresolver.dto.CreateTillOrderRequest;
 import com.hafiz.disputeresolver.dto.TillOrderResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-// Local synthetic seed for till records (DR-03) - not a POS integration.
+// Local synthetic seed for till records (DR-03) - not a POS integration. Only exists
+// under the "demo" profile; the till receipt lookup itself (TillOrderService) is always on.
+@Profile("demo")
 @RestController
 @RequestMapping("/api/till-orders")
 @RequiredArgsConstructor
