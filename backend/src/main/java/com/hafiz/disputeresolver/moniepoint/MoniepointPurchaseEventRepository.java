@@ -21,12 +21,13 @@ public class MoniepointPurchaseEventRepository {
                 INSERT INTO moniepoint_purchase_events
                     (id, webhook_id, provider_event_id, business_id, transaction_reference,
                      merchant_reference, amount_raw, transaction_status, response_code,
-                     raw_payload, payload_sha256, received_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                     rrn, transaction_date, raw_payload, payload_sha256, received_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
                 ON CONFLICT (webhook_id) DO NOTHING
                 """, UUID.randomUUID(), event.webhookId(), event.providerEventId(), event.businessId(),
                 event.transactionReference(), event.merchantReference(), event.amountRaw(),
-                event.transactionStatus(), event.responseCode(), event.rawPayload(), event.payloadSha256());
+                event.transactionStatus(), event.responseCode(), event.rrn(), event.transactionDate(),
+                event.rawPayload(), event.payloadSha256());
 
         if (inserted == 0) {
             String existingHash = jdbc.queryForObject(

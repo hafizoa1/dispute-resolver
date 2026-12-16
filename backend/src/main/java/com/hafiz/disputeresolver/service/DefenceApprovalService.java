@@ -15,6 +15,7 @@ import com.hafiz.disputeresolver.dto.DefencePreview;
 import com.hafiz.disputeresolver.dto.DisputeResponse;
 import com.hafiz.disputeresolver.dto.EvidenceCitation;
 import com.hafiz.disputeresolver.dto.EvidencePreviewItem;
+import com.hafiz.disputeresolver.dto.PaymentEventSummary;
 import com.hafiz.disputeresolver.dto.ReviewResponse;
 import com.hafiz.disputeresolver.dto.TillOrderResponse;
 import com.hafiz.disputeresolver.dto.TillReceiptLookup;
@@ -139,7 +140,7 @@ public class DefenceApprovalService {
         return List.of("This dispute says the service was not received. The till receipt and card payment show"
                 + " the order was paid for, not that it was provided. Select at least one evidence item whose"
                 + " observation declares it shows the service was provided (showsServiceDelivered: true) and"
-                + " whose documented reference matches " + dispute.transactionReference() + ".");
+                + " whose documented reference matches " + dispute.paymentReference() + ".");
     }
 
     private String computeFingerprint(DisputeResponse dispute, TillReceiptLookup till,
@@ -156,8 +157,15 @@ public class DefenceApprovalService {
         canonical.append("responseDueAt:").append(dispute.responseDueAt()).append('\n');
         canonical.append("defenceText:").append(dispute.defenceText()).append('\n');
         canonical.append("reasonCode:").append(dispute.reasonCode()).append('\n');
+        canonical.append("rrn:").append(dispute.rrn()).append('\n');
+        canonical.append("originalTransactionDate:").append(dispute.originalTransactionDate()).append('\n');
         canonical.append("tillReceiptStatus:").append(till.status()).append('\n');
+        canonical.append("tillReceiptMatchMethod:").append(till.matchMethod()).append('\n');
         canonical.append("tillReceiptReason:").append(till.reason()).append('\n');
+        PaymentEventSummary matchedPayment = till.matchedPayment();
+        if (matchedPayment != null) {
+            canonical.append("matchedPayment:").append(matchedPayment.id()).append('\n');
+        }
         TillOrderResponse receipt = till.receipt();
         if (receipt != null) {
             canonical.append("tillOrder:").append(receipt.id()).append('\n');
@@ -167,6 +175,7 @@ public class DefenceApprovalService {
             canonical.append("cashAmountMinor:").append(receipt.cashAmountMinor()).append('\n');
             canonical.append("receiptCurrency:").append(receipt.currency()).append('\n');
             canonical.append("cardTransactionReference:").append(receipt.cardTransactionReference()).append('\n');
+            canonical.append("cardPaymentReference:").append(receipt.cardPaymentReference()).append('\n');
             canonical.append("closedAt:").append(receipt.closedAt()).append('\n');
         }
         for (EvidencePreviewItem item : items) {

@@ -46,6 +46,12 @@ public class TillOrder {
     @Column(columnDefinition = "text")
     private String cardTransactionReference;
 
+    // The card payment attempt's merchantReference, recorded at checkout when the card
+    // part of the order was sent to the terminal (DR-03B). Only the card part has one, so
+    // the cash part can never be matched to a card dispute.
+    @Column(columnDefinition = "text")
+    private String cardPaymentReference;
+
     private Instant closedAt;
 
     @CreationTimestamp
@@ -53,7 +59,8 @@ public class TillOrder {
     private Instant createdAt;
 
     public TillOrder(long businessId, String orderNumber, long totalMinor, long cardAmountMinor,
-            long cashAmountMinor, String currency, String cardTransactionReference, Instant closedAt) {
+            long cashAmountMinor, String currency, String cardTransactionReference, String cardPaymentReference,
+            Instant closedAt) {
         this.id = UUID.randomUUID();
         this.businessId = businessId;
         this.orderNumber = orderNumber;
@@ -62,6 +69,7 @@ public class TillOrder {
         this.cashAmountMinor = cashAmountMinor;
         this.currency = currency;
         this.cardTransactionReference = cardTransactionReference;
+        this.cardPaymentReference = cardPaymentReference;
         this.closedAt = closedAt;
     }
 }

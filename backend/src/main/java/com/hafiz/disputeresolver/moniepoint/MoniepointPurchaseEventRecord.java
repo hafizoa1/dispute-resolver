@@ -1,6 +1,7 @@
 package com.hafiz.disputeresolver.moniepoint;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
@@ -46,6 +47,12 @@ public class MoniepointPurchaseEventRecord {
 
     @Column(name = "response_code")
     private String responseCode;
+
+    @Column(name = "rrn")
+    private String rrn;
+
+    @Column(name = "transaction_date")
+    private LocalDate transactionDate;
 
     @Column(name = "raw_payload", nullable = false)
     private String rawPayload;

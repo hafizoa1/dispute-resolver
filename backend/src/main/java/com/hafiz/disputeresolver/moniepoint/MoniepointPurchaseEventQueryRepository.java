@@ -1,5 +1,6 @@
 package com.hafiz.disputeresolver.moniepoint;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -11,4 +12,8 @@ public interface MoniepointPurchaseEventQueryRepository extends JpaRepository<Mo
 
     List<MoniepointPurchaseEventRecord> findByBusinessIdAndTransactionReferenceOrderByReceivedAtAsc(
             long businessId, String transactionReference);
+
+    // Exact text match on the RRN (leading zeros significant) and the transaction date.
+    List<MoniepointPurchaseEventRecord> findByBusinessIdAndRrnAndTransactionDateOrderByReceivedAtAsc(
+            long businessId, String rrn, LocalDate transactionDate);
 }

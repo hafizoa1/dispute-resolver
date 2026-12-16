@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useSaveObservation } from '../api/queries';
 import type { Dispute, Evidence } from '../api/types';
+import { paymentReference } from '../lib/dispute';
 import { ErrorMessage } from './ErrorMessage';
 
 interface ObservationFormProps {
@@ -10,7 +11,7 @@ interface ObservationFormProps {
 }
 
 export function ObservationForm({ dispute, evidence, onDone }: ObservationFormProps) {
-  const { id: disputeId, transactionReference } = dispute;
+  const { id: disputeId } = dispute;
   const {
     id: evidenceId,
     observationText: savedText,
@@ -20,7 +21,7 @@ export function ObservationForm({ dispute, evidence, onDone }: ObservationFormPr
 
   const saveObservation = useSaveObservation(disputeId);
   const [observationText, setObservationText] = useState(savedText ?? '');
-  const [reference, setReference] = useState(documentedTransactionReference ?? transactionReference);
+  const [reference, setReference] = useState(documentedTransactionReference ?? paymentReference(dispute) ?? '');
   const [showsServiceDelivered, setShowsServiceDelivered] = useState(savedDeclaration === true);
   const textId = useId();
   const referenceId = useId();

@@ -15,7 +15,8 @@ function reasonLabel(reason: DisputeReason | null): string {
 
 export function DisputeSummary({ dispute }: { dispute: Dispute }) {
   const {
-    id, providerDisputeReference, customerClaim, reasonCode, status, responseDueAt, transactionReference,
+    id, providerDisputeReference, customerClaim, reasonCode, status, responseDueAt, transactionReference, rrn,
+    originalTransactionDate,
   } = dispute;
 
   return (
@@ -30,8 +31,12 @@ export function DisputeSummary({ dispute }: { dispute: Dispute }) {
         <dd>{status}</dd>
         <dt>Response deadline</dt>
         <dd>{dateTime(responseDueAt)}</dd>
-        <dt>Card payment reference</dt>
-        <dd>{transactionReference}</dd>
+        <dt>Provider transaction reference</dt>
+        <dd>{transactionReference ?? 'not in the notice'}</dd>
+        <dt>RRN</dt>
+        <dd>{rrn ?? 'not in the notice'}</dd>
+        <dt>Original transaction date</dt>
+        <dd>{originalTransactionDate ?? 'not in the notice'}</dd>
       </dl>
     </section>
   );

@@ -1,6 +1,7 @@
 package com.hafiz.disputeresolver.dto;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 import com.hafiz.disputeresolver.model.DisputeReason;
 import jakarta.validation.constraints.Pattern;
@@ -15,5 +16,7 @@ public record UpdateDisputeRequest(
         @Pattern(regexp = "(?s).*\\S.*", message = "must not be blank") String providerDisputeReference,
         @Pattern(regexp = "(?s).*\\S.*", message = "must not be blank") String customerClaim,
         Instant responseDueAt,
-        DisputeReason reasonCode) {
+        DisputeReason reasonCode,
+        @Pattern(regexp = Rrn.PATTERN, message = Rrn.MESSAGE) String rrn,
+        LocalDate originalTransactionDate) {
 }

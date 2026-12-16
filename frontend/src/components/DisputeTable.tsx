@@ -33,7 +33,7 @@ function DisputeRow({ dispute }: { dispute: Dispute }) {
   return (
     <tr>
       <td>
-        <Link to={`/disputes/${id}`}>{providerDisputeReference ?? transactionReference}</Link>
+        <Link to={`/disputes/${id}`}>{providerDisputeReference ?? transactionReference ?? id}</Link>
       </td>
       <td>{customerClaim ?? 'not recorded'}</td>
       <td>{money(amountMinor, currency)}</td>

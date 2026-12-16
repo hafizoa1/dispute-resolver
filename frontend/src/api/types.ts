@@ -4,9 +4,11 @@
 export type DisputeStatus = 'OPEN' | 'RESOLVED';
 export type DisputeReason = 'SERVICE_NOT_RECEIVED' | 'OTHER';
 
+// A notice identifies the card payment by the provider's transactionReference, or (DR-03B,
+// synthetic format) by RRN + original transaction date. Either can be absent.
 export interface Dispute {
   id: string;
-  transactionReference: string;
+  transactionReference: string | null;
   amountMinor: number;
   currency: string;
   description: string;
@@ -18,13 +20,20 @@ export interface Dispute {
   responseDueAt: string | null;
   defenceText: string | null;
   reasonCode: DisputeReason | null;
+  // Text, never a number: leading zeros are significant.
+  rrn: string | null;
+  originalTransactionDate: string | null;
 }
 
 // amountRaw is the provider's raw figure - its unit/currency is NOT confirmed.
+// merchantReference is the card payment attempt (PAY-...) the till sent at checkout.
 export interface PaymentEvent {
   id: string;
   webhookId: string;
+  transactionReference: string | null;
   merchantReference: string | null;
+  rrn: string | null;
+  transactionDate: string | null;
   amountRaw: number;
   transactionStatus: string | null;
   responseCode: string | null;
@@ -39,15 +48,23 @@ export interface TillOrder {
   cashAmountMinor: number;
   currency: string;
   cardTransactionReference: string | null;
+  // The card payment attempt recorded at checkout (DR-03B).
+  cardPaymentReference: string | null;
   closedAt: string | null;
 }
 
+// TRANSACTION_REFERENCE: provider reference -> till order that recorded it (DR-03).
+// RRN_AND_DATE: RRN + date -> the payment's attempt reference -> till order (DR-03B).
+export type MatchMethod = 'TRANSACTION_REFERENCE' | 'RRN_AND_DATE';
+
 export interface TillReceiptLookup {
   status: 'MATCHED' | 'NEEDS_REVIEW';
+  matchMethod: MatchMethod;
   reason: string | null;
-  cardTransactionReference: string;
+  cardTransactionReference: string | null;
   disputedCardAmountMinor: number;
   disputedCurrency: string;
+  matchedPayment: PaymentEvent | null;
   receipt: TillOrder | null;
 }
 
@@ -129,13 +146,15 @@ export interface DefenceApproval {
 // ---- Requests ----------------------------------------------------------------------
 
 export interface CreateDisputeInput {
-  transactionReference: string;
+  transactionReference?: string;
   amountMinor: number;
   currency: string;
   description: string;
   providerDisputeReference?: string;
   customerClaim?: string;
   reasonCode?: DisputeReason;
+  rrn?: string;
+  originalTransactionDate?: string;
 }
 
 // ---- Demo profile only (simulator) ------------------------------------------------
@@ -151,7 +170,8 @@ export interface CreateTillOrderInput {
   cardAmountMinor: number;
   cashAmountMinor: number;
   currency: string;
-  cardTransactionReference: string | null;
+  cardTransactionReference?: string | null;
+  cardPaymentReference?: string | null;
   closedAt: string;
 }
 
@@ -159,6 +179,9 @@ export interface DemoCardPaymentInput {
   transactionReference: string;
   amount: number;
   transactionStatus?: string;
+  merchantReference?: string | null;
+  rrn?: string;
+  transactionDate?: string;
 }
 
 // Spring's ProblemDetail error body, plus the extra properties this API adds.

@@ -5,6 +5,8 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.HexFormat;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -68,7 +70,22 @@ public class MoniepointWebhookService {
                 sourceBusiness.longValue(), optionalText(data, "transactionReference"),
                 optionalText(data, "merchantReference"), amount.longValue(),
                 optionalText(data, "transactionStatus"), optionalText(data, "responseCode"),
+                optionalText(data, "rrn"), optionalDate(data, "transactionDate"),
                 rawPayload, sha256(body)));
+    }
+
+    // ISO date text (e.g. "2026-12-15"). optionalText already rejects a JSON number, which
+    // is what keeps an RRN's leading zeros intact.
+    private LocalDate optionalDate(JsonNode node, String name) {
+        String value = optionalText(node, name);
+        if (value == null) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(value);
+        } catch (DateTimeParseException ex) {
+            throw badRequest(name + " must be a date like 2026-12-15");
+        }
     }
 
     private String requiredText(JsonNode node, String name) {

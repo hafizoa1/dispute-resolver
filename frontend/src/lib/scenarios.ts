@@ -51,7 +51,138 @@ async function createMealNotReceivedDispute(cardReference: string, disputeRefere
   return id;
 }
 
-export const scenarios: Scenario[] = [
+// ---- DR-03B: RRN-based notice (synthetic format) ------------------------------------
+
+// One restaurant sale's distinct identifiers, fresh per run.
+interface RrnSale {
+  orderNumber: string;       // till order, e.g. ORD-DEMO-1A2B3C4D
+  paymentAttempt: string;    // card payment attempt / merchantReference, e.g. PAY-DEMO-…
+  providerReference: string; // provider transactionReference, e.g. MP-DEMO-…
+  rrn: string;               // 12 characters, text, leading zeros kept, e.g. 000000123456
+  disputeId: string;         // provider dispute ID, e.g. DSP-DEMO-…
+}
+
+function newRrnSale(): RrnSale {
+  const runId = crypto.randomUUID().slice(0, 8).toUpperCase();
+  const [random] = crypto.getRandomValues(new Uint32Array(1));
+  return {
+    orderNumber: `ORD-DEMO-${runId}`,
+    paymentAttempt: `PAY-DEMO-${runId}`,
+    providerReference: `MP-DEMO-${runId}`,
+    rrn: `000000${String(random % 1_000_000).padStart(6, '0')}`,
+    disputeId: `DSP-DEMO-${runId}`,
+  };
+}
+
+// The original transaction date the notice and the payment both carry.
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+// Checkout: ₦20,000 card + ₦10,000 cash. The card part records its payment attempt on the
+// order (the link the lookup follows); pass null to simulate a till that didn't record it.
+async function checkout(sale: RrnSale, linkedPaymentAttempt: string | null) {
+  await api.createTillOrder({
+    orderNumber: sale.orderNumber,
+    totalMinor: CARD_PAYMENT + CASH_PAYMENT,
+    cardAmountMinor: CARD_PAYMENT,
+    cashAmountMinor: CASH_PAYMENT,
+    currency: CURRENCY,
+    cardPaymentReference: linkedPaymentAttempt,
+    closedAt: new Date().toISOString(),
+  });
+}
+
+// The approved ₦20,000 card payment, reported by the provider with the given RRN.
+async function settleCardPayment(sale: RrnSale, rrn: string) {
+  await api.sendDemoCardPayment({
+    transactionReference: sale.providerReference,
+    amount: CARD_PAYMENT,
+    merchantReference: sale.paymentAttempt,
+    rrn,
+    transactionDate: today(),
+  });
+}
+
+// The notice carries its own dispute ID, the RRN and date, the amount and the claim -
+// no order ID, merchantReference or provider transactionReference.
+async function sendRrnNotice(sale: RrnSale, rrn: string | undefined): Promise<string> {
+  const { id } = await api.createDispute({
+    amountMinor: CARD_PAYMENT,
+    currency: CURRENCY,
+    description: `Simulated RRN dispute notice ${sale.disputeId}`,
+    providerDisputeReference: sale.disputeId,
+    customerClaim: 'service not received',
+    reasonCode: 'SERVICE_NOT_RECEIVED',
+    rrn,
+    originalTransactionDate: today(),
+  });
+  return id;
+}
+
+// A second ₦30,000 sale at the same moment with its own RRN: the lookup must never attach it.
+async function seedLookalikeSale() {
+  const lookalike = newRrnSale();
+  await checkout(lookalike, lookalike.paymentAttempt);
+  await settleCardPayment(lookalike, lookalike.rrn);
+}
+
+const rrnScenarios: Scenario[] = [
+  {
+    id: 'rrn-split-sale',
+    title: 'RRN notice: split sale',
+    setup: '₦30,000 restaurant sale paid ₦20,000 by card and ₦10,000 in cash, with the card payment attempt linked at checkout. A lookalike ₦30,000 sale happens at the same moment. The notice gives only the RRN and date.',
+    expect: 'The matched ₦20,000 card payment is shown, then the ₦30,000 receipt with its card/cash split - never the lookalike. Approval stays blocked until evidence documenting the RRN declares the meal was provided.',
+    run: async () => {
+      const sale = newRrnSale();
+      await checkout(sale, sale.paymentAttempt);
+      await settleCardPayment(sale, sale.rrn);
+      await seedLookalikeSale();
+      return sendRrnNotice(sale, sale.rrn);
+    },
+  },
+  {
+    id: 'rrn-missing',
+    title: 'RRN notice: RRN missing',
+    setup: 'A ₦30,000 sale exists, but the notice arrives without an RRN.',
+    expect: 'Needs review: the notice has no RRN. No receipt is attached, even though a sale with the same amount exists.',
+    run: async () => {
+      const sale = newRrnSale();
+      await checkout(sale, sale.paymentAttempt);
+      await settleCardPayment(sale, sale.rrn);
+      return sendRrnNotice(sale, undefined);
+    },
+  },
+  {
+    id: 'rrn-ambiguous',
+    title: 'RRN notice: two payments share the RRN',
+    setup: 'Two different approved card payments report the same RRN on the same date.',
+    expect: 'Needs review: 2 approved card payments share the RRN. No receipt is attached.',
+    run: async () => {
+      const sale = newRrnSale();
+      const other = newRrnSale();
+      await checkout(sale, sale.paymentAttempt);
+      await settleCardPayment(sale, sale.rrn);
+      await checkout(other, other.paymentAttempt);
+      await settleCardPayment(other, sale.rrn);
+      return sendRrnNotice(sale, sale.rrn);
+    },
+  },
+  {
+    id: 'rrn-no-link',
+    title: 'RRN notice: no checkout link',
+    setup: 'The card payment matches the RRN, but the till never recorded the payment attempt on the order.',
+    expect: 'Needs review: no till order is linked to the payment attempt. No receipt is attached, even though an order with the same amounts exists.',
+    run: async () => {
+      const sale = newRrnSale();
+      await checkout(sale, null);
+      await settleCardPayment(sale, sale.rrn);
+      return sendRrnNotice(sale, sale.rrn);
+    },
+  },
+];
+
+const transactionReferenceScenarios: Scenario[] = [
   {
     id: 'split-sale',
     title: 'Split sale',
@@ -107,3 +238,6 @@ export const scenarios: Scenario[] = [
     },
   },
 ];
+
+// DR-03B presets first: they are the newest flow under test.
+export const scenarios: Scenario[] = [...rrnScenarios, ...transactionReferenceScenarios];

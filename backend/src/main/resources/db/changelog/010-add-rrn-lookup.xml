@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+
+    <!-- DR-03B (synthetic): a dispute notice that identifies the card payment by RRN and
+         original transaction date instead of the provider's transactionReference.
+         RRNs are TEXT so leading zeros survive. All new columns are nullable; existing
+         rows and the DR-01/DR-03 paths are unaffected. -->
+    <changeSet id="010-add-rrn-lookup" author="hafiz">
+        <!-- An RRN-based notice carries no provider transactionReference. -->
+        <dropNotNullConstraint tableName="disputes" columnName="transaction_reference" columnDataType="TEXT"/>
+        <addColumn tableName="disputes">
+            <column name="rrn" type="TEXT"/>
+            <column name="original_transaction_date" type="DATE"/>
+        </addColumn>
+
+        <addColumn tableName="moniepoint_purchase_events">
+            <column name="rrn" type="TEXT"/>
+            <column name="transaction_date" type="DATE"/>
+        </addColumn>
+        <createIndex indexName="idx_purchase_events_business_rrn_date" tableName="moniepoint_purchase_events">
+            <column name="business_id"/>
+            <column name="rrn"/>
+            <column name="transaction_date"/>
+        </createIndex>
+
+        <!-- The card payment attempt's merchantReference, recorded on the order at checkout.
+             One attempt links to at most one order per business (NULLs don't collide). -->
+        <addColumn tableName="till_orders">
+            <column name="card_payment_reference" type="TEXT"/>
+        </addColumn>
+        <addUniqueConstraint tableName="till_orders" columnNames="business_id, card_payment_reference"
+                             constraintName="uk_till_orders_business_card_payment_reference"/>
+    </changeSet>
+
+</databaseChangeLog>

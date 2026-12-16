@@ -1,6 +1,7 @@
 package com.hafiz.disputeresolver.model;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
@@ -24,7 +25,9 @@ public class Dispute {
     @Id
     private UUID id;
 
-    @Column(nullable = false, columnDefinition = "text")
+    // The provider's transactionReference. Null for a notice that identifies the payment
+    // by RRN and original transaction date instead (see rrn below).
+    @Column(columnDefinition = "text")
     private String transactionReference;
 
     @Column(nullable = false)
@@ -67,6 +70,13 @@ public class Dispute {
     @Column(length = 40)
     private DisputeReason reasonCode;
 
+    // From an RRN-based notice (synthetic format): the card payment's retrieval reference
+    // number, kept as text so leading zeros survive, and its original transaction date.
+    @Column(columnDefinition = "text")
+    private String rrn;
+
+    private LocalDate originalTransactionDate;
+
     public Dispute(String transactionReference, Long amountMinor, String currency, String description) {
         this.id = UUID.randomUUID();
         this.transactionReference = transactionReference;
@@ -104,6 +114,16 @@ public class Dispute {
         }
         if (responseDueAt != null) {
             this.responseDueAt = responseDueAt;
+        }
+    }
+
+    // "If supplied, set" - same create/update sharing as recordProviderCaseDetails.
+    public void recordOriginalPayment(String rrn, LocalDate originalTransactionDate) {
+        if (rrn != null) {
+            this.rrn = rrn;
+        }
+        if (originalTransactionDate != null) {
+            this.originalTransactionDate = originalTransactionDate;
         }
     }
 

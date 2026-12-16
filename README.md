@@ -91,6 +91,28 @@ are unaffected.
 Till orders are seeded through `POST /api/till-orders`, not a POS integration. Field names are
 placeholders until a real merchant sale and dispute notice are verified.
 
+### RRN-based notice (DR-03B, synthetic)
+
+Some notices identify the card payment by **RRN + original transaction date** only, with no
+order ID, `merchantReference` or provider `transactionReference`. This is a simulated notice
+format, not a claim about what Moniepoint sends in production. A dispute with no
+`transactionReference` is resolved in two steps, always within the configured business:
+
+1. Find exactly one `APPROVED` card payment with that RRN and transaction date. Repeat
+   deliveries of the same payment count once.
+2. Follow that payment's `merchantReference`, the card payment attempt, to the till order that
+   recorded it at checkout (`cardPaymentReference`, unique per business).
+
+A missing RRN or date, two payments sharing the RRN and date, a payment with no attempt
+reference, or an attempt with no linked order all return `NEEDS_REVIEW` with the reason. Nothing
+is matched by amount or time. The RRN is always text (12 letters or digits), so leading zeros
+survive, and a JSON number is rejected. Only the card part of an order can carry
+`cardPaymentReference`, so cash is never a match candidate. Disputes that do have a
+`transactionReference` keep the DR-03 path.
+
+Synthetic fields: the webhook's `data.rrn` and `data.transactionDate`, and the dispute's `rrn`
+and `originalTransactionDate`.
+
 ## Demo sandbox (local only)
 
 The synthetic seed endpoints exist **only under the `demo` profile**:

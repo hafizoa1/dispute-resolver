@@ -40,7 +40,7 @@ public class ReviewService {
         CaseResponse caseResponse = caseService.getCase(disputeId);
 
         List<EvidenceCitation> citations = caseResponse.evidence().stream()
-                .map(evidence -> toCitation(evidence, caseResponse.dispute().transactionReference()))
+                .map(evidence -> toCitation(evidence, caseResponse.dispute().paymentReference()))
                 .toList();
 
         List<ReviewGap> gaps = computeGaps(caseResponse, citations);
@@ -89,7 +89,7 @@ public class ReviewService {
 
     private String renderDraftText(CaseResponse caseResponse, List<EvidenceCitation> citations,
             List<ReviewGap> gaps, Map<UUID, String> fileNamesById) {
-        String reference = caseResponse.dispute().transactionReference();
+        String reference = caseResponse.dispute().paymentReference();
         StringBuilder text = new StringBuilder();
 
         text.append("DEFENCE REVIEW - ").append(reference).append('\n');
@@ -186,15 +186,7 @@ public class ReviewService {
         text.append("Disputed card amount: ").append(till.disputedCardAmountMinor()).append(' ')
                 .append(till.disputedCurrency()).append(" (minor units)\n");
         if (till.status() == TillReceiptLookup.Status.MATCHED) {
-            TillOrderResponse receipt = till.receipt();
-            text.append("Matched by the card reference the till recorded: order ").append(receipt.orderNumber())
-                    .append(" [till order ").append(receipt.id()).append("], closed ")
-                    .append(receipt.closedAt() == null ? "time not recorded" : receipt.closedAt().toString())
-                    .append('\n');
-            text.append("Receipt total: ").append(receipt.totalMinor()).append(' ').append(receipt.currency())
-                    .append(" (minor units) - paid ").append(receipt.cardAmountMinor()).append(" by card (ref ")
-                    .append(receipt.cardTransactionReference()).append("), ").append(receipt.cashAmountMinor())
-                    .append(" in cash\n");
+            renderMatchedReceipt(text, till);
         } else {
             text.append("NEEDS REVIEW: ").append(till.reason()).append('\n');
         }
@@ -202,5 +194,47 @@ public class ReviewService {
             text.append("The till receipt and card payment show an order was recorded and paid; they do not show"
                     + " that the meal or service was provided.\n");
         }
+    }
+
+    private void renderMatchedReceipt(StringBuilder text, TillReceiptLookup till) {
+        PaymentEventSummary payment = till.matchedPayment();
+        TillOrderResponse receipt = till.receipt();
+        String currency = receipt.currency();
+
+        text.append("Matched card payment: ").append(payment.transactionReference())
+                .append(" [event ").append(payment.id()).append("], status ").append(payment.transactionStatus());
+        if (payment.rrn() != null) {
+            text.append(", RRN ").append(payment.rrn()).append(" on ").append(payment.transactionDate());
+        }
+        text.append('\n');
+        text.append(matchDescription(till.matchMethod())).append(": order ").append(receipt.orderNumber())
+                .append(" [till order ").append(receipt.id()).append("], closed ")
+                .append(closedAtText(receipt)).append('\n');
+        text.append("Receipt total: ").append(receipt.totalMinor()).append(' ').append(currency)
+                .append(" (minor units) - paid ").append(receipt.cardAmountMinor()).append(" by card (ref ")
+                .append(receiptCardReference(till.matchMethod(), receipt)).append("), ")
+                .append(receipt.cashAmountMinor()).append(" in cash\n");
+    }
+
+    private String matchDescription(TillReceiptLookup.MatchMethod matchMethod) {
+        if (matchMethod == TillReceiptLookup.MatchMethod.RRN_AND_DATE) {
+            return "Matched by RRN and transaction date, then the card payment attempt linked at checkout";
+        }
+        return "Matched by the card reference the till recorded";
+    }
+
+    // The reference that actually linked this receipt to the card payment.
+    private String receiptCardReference(TillReceiptLookup.MatchMethod matchMethod, TillOrderResponse receipt) {
+        if (matchMethod == TillReceiptLookup.MatchMethod.RRN_AND_DATE) {
+            return receipt.cardPaymentReference();
+        }
+        return receipt.cardTransactionReference();
+    }
+
+    private String closedAtText(TillOrderResponse receipt) {
+        if (receipt.closedAt() == null) {
+            return "time not recorded";
+        }
+        return receipt.closedAt().toString();
     }
 }

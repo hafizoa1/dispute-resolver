@@ -1,5 +1,6 @@
 package com.hafiz.disputeresolver.service;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -45,9 +46,7 @@ public class CaseService {
 
         Dispute dispute = disputeService.findDispute(disputeId);
 
-        List<MoniepointPurchaseEventRecord> events = purchaseEventRepository
-                .findByBusinessIdAndTransactionReferenceOrderByReceivedAtAsc(Long.parseLong(businessId),
-                        dispute.getTransactionReference());
+        List<MoniepointPurchaseEventRecord> events = findPaymentEvents(Long.parseLong(businessId), dispute);
 
         List<EvidenceResponse> evidence = evidenceRepository.findByDisputeIdOrderByUploadedAtAsc(disputeId).stream()
                 .map(EvidenceResponse::from)
@@ -58,6 +57,25 @@ public class CaseService {
         boolean conflict = hasConflict(events);
         return new CaseResponse(disputeResponse, paymentEvents, conflict,
                 tillOrderService.lookup(disputeResponse, paymentEvents, conflict), evidence);
+    }
+
+    // The payment events for whatever identifier the notice gave, always within this
+    // business: the provider transactionReference, else RRN + original transaction date.
+    // A notice with neither (or an RRN without its date) has no candidate events at all.
+    private List<MoniepointPurchaseEventRecord> findPaymentEvents(long business, Dispute dispute) {
+        String transactionReference = dispute.getTransactionReference();
+        String rrn = dispute.getRrn();
+        LocalDate originalTransactionDate = dispute.getOriginalTransactionDate();
+
+        if (transactionReference != null) {
+            return purchaseEventRepository.findByBusinessIdAndTransactionReferenceOrderByReceivedAtAsc(business,
+                    transactionReference);
+        }
+        if (rrn == null || originalTransactionDate == null) {
+            return List.of();
+        }
+        return purchaseEventRepository.findByBusinessIdAndRrnAndTransactionDateOrderByReceivedAtAsc(business, rrn,
+                originalTransactionDate);
     }
 
     // A conflict is two events disagreeing on a field they both actually have a

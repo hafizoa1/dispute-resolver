@@ -2,19 +2,23 @@ package com.hafiz.disputeresolver.demo;
 
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.time.LocalDate;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
+import com.hafiz.disputeresolver.dto.Rrn;
 import com.hafiz.disputeresolver.moniepoint.MoniepointWebhookService;
 import com.hafiz.disputeresolver.moniepoint.WebhookException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
@@ -32,9 +36,14 @@ import tools.jackson.databind.json.JsonMapper;
 @RestController
 public class DemoCardPaymentController {
 
+    // merchantReference = the card payment attempt (PAY-...); rrn/transactionDate are the
+    // synthetic fields an RRN-based dispute notice is matched on (DR-03B).
     public record Request(@NotBlank String transactionReference, @NotNull @Positive Long amount,
-            String transactionStatus) {
+            String transactionStatus, String merchantReference,
+            @Pattern(regexp = Rrn.PATTERN, message = Rrn.MESSAGE) String rrn, LocalDate transactionDate) {
     }
+
+    private static final String DEFAULT_STATUS = "APPROVED";
 
     public record Response(String webhookId) {
     }
@@ -64,9 +73,11 @@ public class DemoCardPaymentController {
         data.put("businessId", Long.parseLong(businessId));
         data.put("amount", request.amount());
         data.put("transactionReference", request.transactionReference());
-        data.put("merchantReference", null);
-        data.put("transactionStatus", request.transactionStatus() == null ? "APPROVED" : request.transactionStatus());
+        data.put("merchantReference", request.merchantReference());
+        data.put("transactionStatus", Objects.requireNonNullElse(request.transactionStatus(), DEFAULT_STATUS));
         data.put("responseCode", "00");
+        data.put("rrn", request.rrn());
+        data.put("transactionDate", Objects.toString(request.transactionDate(), null));
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("eventId", webhookId);
         payload.put("eventType", "V1_POS_PURCHASE_TRANSACTION");
