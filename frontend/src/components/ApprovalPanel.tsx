@@ -1,19 +1,19 @@
 import { useNavigate } from 'react-router-dom';
 import { hasStatus } from '../api/client';
-import { useApproveDefence, usePreviewDefence } from '../api/queries';
+import { useApproveDefence, usePreviewDefence, useSaveDefence } from '../api/queries';
 import type { DefencePreview, Evidence, EvidencePreviewItem } from '../api/types';
+import { previewBasis } from '../lib/previewBasis';
 import { AttachmentPreview } from './AttachmentPreview';
 import { BlockerList } from './BlockerList';
 import { ErrorMessage } from './ErrorMessage';
 import { TillReceiptCard } from './TillReceiptCard';
 
-// A preview is kept together with the exact evidence it was built from and the case
-// state ("basis") at that moment. Approval always sends those, never the current
-// selection, so the fingerprint and the evidence list can't come apart.
+// A preview is kept together with the exact evidence it was built from. Approval always
+// sends those, never the current selection, so the fingerprint and the evidence list
+// can't come apart.
 export interface HeldPreview {
   preview: DefencePreview;
   evidenceIds: string[];
-  basis: string;
 }
 
 interface ApprovalPanelProps {
@@ -21,27 +21,48 @@ interface ApprovalPanelProps {
   evidence: Evidence[];
   selectedIds: string[];
   currentBasis: string;
+  draft: string;
   draftDirty: boolean;
   heldPreview: HeldPreview | null;
   onHeldPreviewChange: (heldPreview: HeldPreview | null) => void;
 }
 
+// The preview is built from the saved defence, so unsaved text is saved first rather than
+// leaving the merchant with a button that silently does nothing.
+function previewButtonLabel(draftDirty: boolean): string {
+  if (draftDirty) {
+    return 'Save and preview defence';
+  }
+  return 'Preview defence';
+}
+
 export function ApprovalPanel({
-  disputeId, evidence, selectedIds, currentBasis, draftDirty, heldPreview, onHeldPreviewChange,
+  disputeId, evidence, selectedIds, currentBasis, draft, draftDirty, heldPreview, onHeldPreviewChange,
 }: ApprovalPanelProps) {
   const navigate = useNavigate();
+  const saveDefence = useSaveDefence(disputeId);
   const previewDefence = usePreviewDefence(disputeId);
   const approveDefence = useApproveDefence(disputeId);
+  const { isPending: savePending, error: saveError } = saveDefence;
   const { isPending: previewPending, error: previewError } = previewDefence;
   const { isPending: approvePending, error: approveError } = approveDefence;
-  const stale = heldPreview !== null && (heldPreview.basis !== currentBasis || draftDirty);
 
-  function handlePreview() {
+  const noDefenceText = draft.trim() === '';
+  const stale = heldPreview !== null && (previewBasis(heldPreview.preview) !== currentBasis || draftDirty);
+
+  async function handlePreview() {
     approveDefence.reset();
     const evidenceIds = [...selectedIds];
-    const basis = currentBasis;
+    if (draftDirty) {
+      try {
+        // Resolves after the case has been reloaded with the saved text.
+        await saveDefence.mutateAsync(draft);
+      } catch {
+        return; // shown below via saveError
+      }
+    }
     previewDefence.mutate(evidenceIds, {
-      onSuccess: (preview) => onHeldPreviewChange({ preview, evidenceIds, basis }),
+      onSuccess: (preview) => onHeldPreviewChange({ preview, evidenceIds }),
     });
   }
 
@@ -59,13 +80,14 @@ export function ApprovalPanel({
   return (
     <section>
       <h2>Preview and approve</h2>
-      <p className="hint">
-        {selectedIds.length} evidence item(s) selected. The preview uses your saved defence text.
-      </p>
-      {draftDirty && <p className="warning">Save your defence before previewing.</p>}
-      <button type="button" onClick={handlePreview} disabled={draftDirty || previewPending}>
-        Preview defence
-      </button>
+      <p className="hint">{selectedIds.length} evidence item(s) selected.</p>
+      <div className="row">
+        <button type="button" onClick={handlePreview} disabled={noDefenceText || savePending || previewPending}>
+          {previewButtonLabel(draftDirty)}
+        </button>
+        {noDefenceText && <span className="hint">Write your defence above first.</span>}
+      </div>
+      {saveError && <ErrorMessage error={saveError} />}
       {previewError && <ErrorMessage error={previewError} />}
       <ApprovalError error={approveError} />
 

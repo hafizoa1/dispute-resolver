@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { CaseView, Review } from '../api/types';
-import { previewBasis } from '../lib/previewBasis';
+import { caseBasis } from '../lib/previewBasis';
 import { AmountsPanel } from './AmountsPanel';
 import { ApprovalPanel, type HeldPreview } from './ApprovalPanel';
 import { DefenceEditor } from './DefenceEditor';
@@ -57,7 +57,8 @@ export function CaseWorkspace({ caseView, review }: CaseWorkspaceProps) {
         disputeId={disputeId}
         evidence={evidence}
         selectedIds={selectedIds}
-        currentBasis={previewBasis(caseView, selectedIds)}
+        currentBasis={caseBasis(caseView, selectedIds)}
+        draft={defenceDraft}
         draftDirty={defenceDraft !== savedDefence}
         heldPreview={heldPreview}
         onHeldPreviewChange={setHeldPreview}
