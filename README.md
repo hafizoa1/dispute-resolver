@@ -16,8 +16,13 @@ With the backend running on port 8080:
 cd frontend
 npm install
 npm run dev        # http://localhost:5173, /api is proxied to Spring
-npm run lint && npm run build   # lint, typecheck and production build
+npm run lint && npm test && npm run build   # lint, unit tests, typecheck and production build
 ```
+
+If the saved defence changes elsewhere (for example in another tab) and the case reloads, an
+untouched editor shows the newer text. An editor with unsaved edits keeps them, shows the newer
+version, and blocks saving until you choose "Use the newer saved version" or "Keep my text".
+Approval always needs a fresh preview of what is saved.
 
 The home page is the disputes inbox (newest first, filter by Open/Resolved). Click a dispute to
 open its case.

@@ -3,6 +3,7 @@ import { hasStatus } from '../api/client';
 import { useApproveDefence, usePreviewDefence, useSaveDefence } from '../api/queries';
 import type { DefencePreview, Evidence, EvidencePreviewItem } from '../api/types';
 import { previewBasis } from '../lib/previewBasis';
+import type { DefenceDraftControls } from '../lib/useDefenceDraft';
 import { AttachmentPreview } from './AttachmentPreview';
 import { BlockerList } from './BlockerList';
 import { ErrorMessage } from './ErrorMessage';
@@ -21,24 +22,35 @@ interface ApprovalPanelProps {
   evidence: Evidence[];
   selectedIds: string[];
   currentBasis: string;
-  draft: string;
-  draftDirty: boolean;
+  defence: DefenceDraftControls;
   heldPreview: HeldPreview | null;
   onHeldPreviewChange: (heldPreview: HeldPreview | null) => void;
 }
 
 // The preview is built from the saved defence, so unsaved text is saved first rather than
 // leaving the merchant with a button that silently does nothing.
-function previewButtonLabel(draftDirty: boolean): string {
-  if (draftDirty) {
+function previewButtonLabel(dirty: boolean): string {
+  if (dirty) {
     return 'Save and preview defence';
   }
   return 'Preview defence';
 }
 
+function previewBlockedReason(defence: DefenceDraftControls): string | null {
+  const { draft, conflict } = defence;
+  if (conflict) {
+    return 'Choose a defence version above first.';
+  }
+  if (draft.trim() === '') {
+    return 'Write your defence above first.';
+  }
+  return null;
+}
+
 export function ApprovalPanel({
-  disputeId, evidence, selectedIds, currentBasis, draft, draftDirty, heldPreview, onHeldPreviewChange,
+  disputeId, evidence, selectedIds, currentBasis, defence, heldPreview, onHeldPreviewChange,
 }: ApprovalPanelProps) {
+  const { draft, dirty, markSaving } = defence;
   const navigate = useNavigate();
   const saveDefence = useSaveDefence(disputeId);
   const previewDefence = usePreviewDefence(disputeId);
@@ -47,13 +59,16 @@ export function ApprovalPanel({
   const { isPending: previewPending, error: previewError } = previewDefence;
   const { isPending: approvePending, error: approveError } = approveDefence;
 
-  const noDefenceText = draft.trim() === '';
-  const stale = heldPreview !== null && (previewBasis(heldPreview.preview) !== currentBasis || draftDirty);
+  const blockedReason = previewBlockedReason(defence);
+  // Any unsaved or conflicting text also makes a held preview out of date: approval must
+  // always be of a fresh preview of what is actually saved.
+  const stale = heldPreview !== null && (previewBasis(heldPreview.preview) !== currentBasis || dirty);
 
   async function handlePreview() {
     approveDefence.reset();
     const evidenceIds = [...selectedIds];
-    if (draftDirty) {
+    if (dirty) {
+      markSaving(draft);
       try {
         // Resolves after the case has been reloaded with the saved text.
         await saveDefence.mutateAsync(draft);
@@ -82,10 +97,14 @@ export function ApprovalPanel({
       <h2>Preview and approve</h2>
       <p className="hint">{selectedIds.length} evidence item(s) selected.</p>
       <div className="row">
-        <button type="button" onClick={handlePreview} disabled={noDefenceText || savePending || previewPending}>
-          {previewButtonLabel(draftDirty)}
+        <button
+          type="button"
+          onClick={handlePreview}
+          disabled={blockedReason !== null || savePending || previewPending}
+        >
+          {previewButtonLabel(dirty)}
         </button>
-        {noDefenceText && <span className="hint">Write your defence above first.</span>}
+        {blockedReason && <span className="hint">{blockedReason}</span>}
       </div>
       {saveError && <ErrorMessage error={saveError} />}
       {previewError && <ErrorMessage error={previewError} />}

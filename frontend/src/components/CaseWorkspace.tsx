@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CaseView, Review } from '../api/types';
 import { caseBasis } from '../lib/previewBasis';
+import { useDefenceDraft } from '../lib/useDefenceDraft';
 import { AmountsPanel } from './AmountsPanel';
 import { ApprovalPanel, type HeldPreview } from './ApprovalPanel';
 import { DefenceEditor } from './DefenceEditor';
@@ -22,7 +23,7 @@ export function CaseWorkspace({ caseView, review }: CaseWorkspaceProps) {
   const { evidenceCitations } = review;
   const savedDefence = defenceText ?? '';
 
-  const [defenceDraft, setDefenceDraft] = useState(savedDefence);
+  const defence = useDefenceDraft(savedDefence);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [heldPreview, setHeldPreview] = useState<HeldPreview | null>(null);
 
@@ -47,19 +48,13 @@ export function CaseWorkspace({ caseView, review }: CaseWorkspaceProps) {
         selectedIds={selectedIds}
         onToggleSelected={toggleSelected}
       />
-      <DefenceEditor
-        disputeId={disputeId}
-        savedText={savedDefence}
-        draft={defenceDraft}
-        onDraftChange={setDefenceDraft}
-      />
+      <DefenceEditor disputeId={disputeId} defence={defence} />
       <ApprovalPanel
         disputeId={disputeId}
         evidence={evidence}
         selectedIds={selectedIds}
         currentBasis={caseBasis(caseView, selectedIds)}
-        draft={defenceDraft}
-        draftDirty={defenceDraft !== savedDefence}
+        defence={defence}
         heldPreview={heldPreview}
         onHeldPreviewChange={setHeldPreview}
       />
