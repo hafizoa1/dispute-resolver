@@ -18,9 +18,12 @@ export function useDefenceDraft(serverText: string) {
     setState(current);
   }
 
-  const { draft, newerServerText } = current;
+  const { draft, base, newerServerText } = current;
   return {
     draft,
+    // The saved text this draft started from; sent with every save so the server can refuse
+    // a save that would overwrite a newer version.
+    baseText: base,
     newerServerText,
     dirty: isDirty(current),
     conflict: hasConflict(current),

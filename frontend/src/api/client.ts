@@ -40,8 +40,10 @@ export const api = {
   getCase: (id: string) => request<CaseView>(`${disputes(id)}/case`),
   getReview: (id: string) => request<Review>(`${disputes(id)}/review`),
 
-  saveDefence: (id: string, defenceText: string) =>
-    request<Dispute>(`${disputes(id)}/defence`, json('PUT', { defenceText })),
+  // expectedDefenceText = the saved text this edit started from; the server refuses (409)
+  // if the defence has changed since, instead of overwriting it.
+  saveDefence: (id: string, defenceText: string, expectedDefenceText: string) =>
+    request<Dispute>(`${disputes(id)}/defence`, json('PUT', { defenceText, expectedDefenceText })),
 
   uploadEvidence: (id: string, file: File, description: string) => {
     const form = new FormData();

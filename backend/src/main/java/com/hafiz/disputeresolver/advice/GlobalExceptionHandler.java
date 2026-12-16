@@ -7,6 +7,7 @@ import java.util.Optional;
 import com.hafiz.disputeresolver.exception.DefenceApprovalBlockedException;
 import com.hafiz.disputeresolver.exception.DefenceApprovalNotFoundException;
 import com.hafiz.disputeresolver.exception.DefenceContentChangedException;
+import com.hafiz.disputeresolver.exception.DefenceEditConflictException;
 import com.hafiz.disputeresolver.exception.DefenceNotSavedException;
 import com.hafiz.disputeresolver.exception.DisputeNotFoundException;
 import com.hafiz.disputeresolver.exception.EvidenceNotFoundException;
@@ -57,6 +58,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleDefenceNotSaved(DefenceNotSavedException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
         problem.setTitle("Defence not saved");
+        return problem;
+    }
+
+    @ExceptionHandler(DefenceEditConflictException.class)
+    public ProblemDetail handleDefenceEditConflict(DefenceEditConflictException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setTitle("Defence changed elsewhere");
         return problem;
     }
 

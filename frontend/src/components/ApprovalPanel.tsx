@@ -50,7 +50,7 @@ function previewBlockedReason(defence: DefenceDraftControls): string | null {
 export function ApprovalPanel({
   disputeId, evidence, selectedIds, currentBasis, defence, heldPreview, onHeldPreviewChange,
 }: ApprovalPanelProps) {
-  const { draft, dirty, markSaving } = defence;
+  const { draft, baseText, dirty, markSaving } = defence;
   const navigate = useNavigate();
   const saveDefence = useSaveDefence(disputeId);
   const previewDefence = usePreviewDefence(disputeId);
@@ -71,7 +71,7 @@ export function ApprovalPanel({
       markSaving(draft);
       try {
         // Resolves after the case has been reloaded with the saved text.
-        await saveDefence.mutateAsync(draft);
+        await saveDefence.mutateAsync({ defenceText: draft, expectedDefenceText: baseText });
       } catch {
         return; // shown below via saveError
       }

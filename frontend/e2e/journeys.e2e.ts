@@ -1,0 +1,174 @@
+import { expect, test } from '@playwright/test';
+import { card, defenceBox, runPreset, savedDefenceText, valueOf } from './support';
+
+// DR-M03: real browser -> Spring -> Docker Postgres journeys. Every journey creates its
+// own data through the demo simulator with fresh references, so the file can be re-run.
+
+test.beforeAll(async ({ request }) => {
+  const status = await request.get('/api/demo/status');
+  expect(status.ok(), 'Backend must run with the demo profile (see README, "Browser smoke tests")').toBe(true);
+});
+
+// The most important journey - the smoke test.
+test('smoke: split sale appears in the inbox, amounts stay separate, receipt-only approval is refused', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Disputes' })).toBeVisible();
+
+  const disputeId = await runPreset(page, 'RRN notice: split sale');
+
+  await page.goto('/');
+  const inboxLink = page.locator(`a[href="/disputes/${disputeId}"]`);
+  await expect(inboxLink).toBeVisible();
+  await inboxLink.click();
+
+  // Disputed amount, matched card payment and receipt are separate records.
+  await expect(valueOf(page, 'Disputed card amount')).toContainText('(2000000)');
+  const payment = card(page, 'Matched card payment');
+  const providerReference = (await valueOf(payment, 'Provider reference').innerText()).trim();
+  expect(providerReference).toMatch(/^MP-DEMO-/);
+  await expect(valueOf(payment, 'RRN')).toHaveText(/^000000\d{6}$/);
+  await expect(valueOf(payment, 'Status')).toHaveText('APPROVED');
+
+  const receipt = card(page, 'Till receipt: matched');
+  const runId = providerReference.replace('MP-DEMO-', '');
+  // The right receipt - not the lookalike sale created at the same moment.
+  await expect(valueOf(receipt, 'Order')).toHaveText(`ORD-DEMO-${runId}`);
+  await expect(valueOf(receipt, 'Receipt total')).toContainText('(3000000)');
+  await expect(valueOf(receipt, 'Paid by card')).toContainText('(2000000)');
+  await expect(valueOf(receipt, 'Paid by card')).toContainText(`PAY-DEMO-${runId}`);
+  await expect(valueOf(receipt, 'Paid in cash')).toContainText('(1000000)');
+
+  // Receipt-only rebuttal of "service not received": blocked on screen...
+  await defenceBox(page).fill('The customer was served; the receipt shows the order was paid.');
+  await page.getByRole('button', { name: 'Save and preview defence' }).click();
+  await expect(page.getByText('Approval is blocked:').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve defence' })).toBeDisabled();
+
+  // ...and refused by the server even with a current fingerprint.
+  const preview = await page.request.post(`/api/disputes/${disputeId}/defence/preview`, { data: { evidenceIds: [] } });
+  const { fingerprint } = await preview.json();
+  const approve = await page.request.post(`/api/disputes/${disputeId}/defence/approve`, {
+    data: { evidenceIds: [], fingerprint },
+  });
+  expect(approve.status()).toBe(422);
+  expect((await approve.json()).blockers.length).toBeGreaterThan(0);
+});
+
+test('missing, ambiguous and unlinked matches attach no receipt', async ({ page }) => {
+  const cases = [
+    { preset: 'RRN notice: RRN missing', reason: 'no RRN' },
+    { preset: 'RRN notice: two payments share the RRN', reason: '2 approved card payments' },
+    { preset: 'RRN notice: no checkout link', reason: 'No till order in this business is linked' },
+  ];
+  for (const { preset, reason } of cases) {
+    const disputeId = await runPreset(page, preset);
+    await page.goto(`/disputes/${disputeId}`);
+
+    const needsReview = card(page, 'Till receipt: needs review');
+    await expect(needsReview, preset).toContainText(reason);
+    await expect(card(page, 'Till receipt: matched'), preset).toHaveCount(0);
+    await expect(card(page, 'Matched card payment'), preset).toHaveCount(0);
+  }
+});
+
+test('DR-01 manual upload: an approved snapshot reads back unchanged', async ({ page }) => {
+  const disputeId = await runPreset(page, 'DR-01 manual upload');
+  await page.goto(`/disputes/${disputeId}`);
+
+  await page.getByLabel('File (max 10 MB)').setInputFiles({
+    name: 'bill.txt', mimeType: 'text/plain', buffer: Buffer.from('Bill: table 4, NGN 20,000 paid by card.'),
+  });
+  await page.getByRole('button', { name: 'Upload' }).click();
+  await expect(page.getByRole('link', { name: 'bill.txt' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add observation' }).click();
+  await page.getByLabel('What does this record show?').fill('The bill for the disputed order.');
+  await page.getByRole('button', { name: 'Save observation' }).click();
+  await page.getByLabel('Include in defence').check();
+
+  await defenceBox(page).fill('Original approved defence.');
+  await page.getByRole('button', { name: 'Save and preview defence' }).click();
+  await page.getByRole('button', { name: 'Approve defence' }).click();
+
+  await expect(page).toHaveURL(/\/approvals\//);
+  const approvalUrl = page.url();
+  await expect(page.locator('blockquote')).toHaveText('Original approved defence.');
+
+  await page.getByRole('link', { name: 'Back to the case' }).click();
+  await defenceBox(page).fill('Edited after approval.');
+  await page.getByRole('button', { name: 'Save defence' }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+
+  await page.goto(approvalUrl);
+  await expect(page.locator('blockquote')).toHaveText('Original approved defence.');
+});
+
+test('stale preview: approval refused, untouched tab picks up the newer defence', async ({ page, context }) => {
+  const disputeId = await runPreset(page, 'DR-01 manual upload');
+  const tabA = page;
+  const tabB = await context.newPage();
+
+  await tabA.goto(`/disputes/${disputeId}`);
+  await defenceBox(tabA).fill('Version from tab A.');
+  await tabA.getByRole('button', { name: 'Save and preview defence' }).click();
+  await expect(tabA.getByRole('button', { name: 'Approve defence' })).toBeEnabled();
+
+  await tabB.goto(`/disputes/${disputeId}`);
+  await defenceBox(tabB).fill('Version from tab B.');
+  await tabB.getByRole('button', { name: 'Save defence' }).click();
+  await expect(tabB.getByText('Saved', { exact: true })).toBeVisible();
+
+  await tabA.getByRole('button', { name: 'Approve defence' }).click();
+  await expect(tabA.getByText('The case changed after this preview')).toBeVisible();
+  await expect(tabA).not.toHaveURL(/\/approvals\//);
+  await expect(defenceBox(tabA)).toHaveValue('Version from tab B.');
+});
+
+test('edited tab keeps its text and cannot overwrite a newer saved defence', async ({ page, context }) => {
+  const disputeId = await runPreset(page, 'DR-01 manual upload');
+  const tabA = page;
+  const tabB = await context.newPage();
+
+  await tabA.goto(`/disputes/${disputeId}`);
+  await defenceBox(tabA).fill('First saved version.');
+  await tabA.getByRole('button', { name: 'Save defence' }).click();
+  await expect(tabA.getByText('Saved', { exact: true })).toBeVisible();
+
+  await tabB.goto(`/disputes/${disputeId}`);
+  await defenceBox(tabB).fill('Newer version from tab B.');
+  await tabB.getByRole('button', { name: 'Save defence' }).click();
+  await expect(tabB.getByText('Saved', { exact: true })).toBeVisible();
+
+  // Tab A never saw tab B's save, and now edits and saves.
+  await defenceBox(tabA).fill('My unsaved edit in tab A.');
+  await tabA.getByRole('button', { name: 'Save defence' }).click();
+
+  await expect(tabA.getByText('The saved defence was changed somewhere else')).toBeVisible();
+  await expect(defenceBox(tabA)).toHaveValue('My unsaved edit in tab A.');
+  expect(await savedDefenceText(tabA, disputeId)).toBe('Newer version from tab B.');
+});
+
+test('inbox filter survives a reload', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  await expect(page).toHaveURL(/\?status=OPEN$/);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Open', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('malformed and unknown links have a route back', async ({ page }) => {
+  const links = [
+    { url: '/disputes/g', message: "We couldn't find that dispute" },
+    { url: '/disputes/00000000-0000-0000-0000-000000000000', message: "We couldn't find that dispute" },
+    { url: '/disputes/00000000-0000-0000-0000-000000000000/approvals/g', message: "We couldn't find that approval" },
+  ];
+  for (const { url, message } of links) {
+    await page.goto(url);
+    await expect(page.getByRole('heading', { name: message }), url).toBeVisible();
+    await expect(page.getByText('Failed to convert'), url).toHaveCount(0);
+    await page.getByRole('link', { name: 'Back to your disputes' }).click();
+    await expect(page.getByRole('heading', { name: 'Disputes' }), url).toBeVisible();
+  }
+  await page.goto('/no-such-page');
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+});

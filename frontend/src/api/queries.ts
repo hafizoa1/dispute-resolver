@@ -60,8 +60,16 @@ function useRefreshCase(disputeId: string) {
 export function useSaveDefence(disputeId: string) {
   const refreshCase = useRefreshCase(disputeId);
   return useMutation({
-    mutationFn: (defenceText: string) => api.saveDefence(disputeId, defenceText),
+    mutationFn: (input: { defenceText: string; expectedDefenceText: string }) =>
+      api.saveDefence(disputeId, input.defenceText, input.expectedDefenceText),
     onSuccess: refreshCase,
+    onError: (error) => {
+      // 409: saved elsewhere since this edit began. Reload so the editor shows the newer
+      // version alongside the merchant's text and asks them to choose.
+      if (hasStatus(error, 409)) {
+        return refreshCase();
+      }
+    },
   });
 }
 

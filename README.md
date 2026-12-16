@@ -118,6 +118,30 @@ survive, and a JSON number is rejected. Only the card part of an order can carry
 Synthetic fields: the webhook's `data.rrn` and `data.transactionDate`, and the dispute's `rrn`
 and `originalTransactionDate`.
 
+## Browser smoke tests
+
+Real browser journeys (Playwright, headless Google Chrome) against the full stack: React ->
+Spring (demo profile) -> Docker Postgres. Nothing is mocked, and every journey creates its own
+data through the simulator with fresh references, so they can be re-run at any time.
+
+```bash
+# 1. Stack up (repo root)
+docker compose -f compose.demo.yml up -d --wait
+(cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=demo)
+(cd frontend && npm run dev)
+
+# 2. In another terminal
+cd frontend
+npm run e2e
+```
+
+Covered: split sale appears in the inbox with separate amounts, and the server refuses a
+receipt-only rebuttal; missing, ambiguous and unlinked matches attach no receipt; the DR-01
+approved snapshot reads back unchanged; stale preview recovery across two tabs; an edited tab
+can't overwrite a newer saved defence; the inbox filter survives a reload; broken links have a
+way back. The journeys use your installed Google Chrome. Set `E2E_BROWSER_CHANNEL=chromium` to
+use Playwright's own browser (`npx playwright install chromium`) instead.
+
 ## Databases
 
 Three separate databases, never mixed:

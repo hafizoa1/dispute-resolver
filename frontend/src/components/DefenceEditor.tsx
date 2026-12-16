@@ -11,7 +11,7 @@ interface DefenceEditorProps {
 // The draft state lives in the parent (useDefenceDraft): unsaved text marks the preview
 // out of date, and it has to be reconciled when newer saved text arrives from the server.
 export function DefenceEditor({ disputeId, defence }: DefenceEditorProps) {
-  const { draft, dirty, conflict, canSave, setDraft, markSaving, discardChanges } = defence;
+  const { draft, baseText, dirty, conflict, canSave, setDraft, markSaving, discardChanges } = defence;
   const saveDefence = useSaveDefence(disputeId);
   const { isPending, error } = saveDefence;
   const textareaId = useId();
@@ -19,7 +19,7 @@ export function DefenceEditor({ disputeId, defence }: DefenceEditorProps) {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     markSaving(draft);
-    saveDefence.mutate(draft);
+    saveDefence.mutate({ defenceText: draft, expectedDefenceText: baseText });
   }
 
   return (

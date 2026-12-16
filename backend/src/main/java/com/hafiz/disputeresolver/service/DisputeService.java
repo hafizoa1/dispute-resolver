@@ -1,12 +1,14 @@
 package com.hafiz.disputeresolver.service;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import com.hafiz.disputeresolver.dto.CreateDisputeRequest;
 import com.hafiz.disputeresolver.dto.DisputeResponse;
 import com.hafiz.disputeresolver.dto.SaveDefenceRequest;
 import com.hafiz.disputeresolver.dto.UpdateDisputeRequest;
+import com.hafiz.disputeresolver.exception.DefenceEditConflictException;
 import com.hafiz.disputeresolver.exception.DisputeNotFoundException;
 import com.hafiz.disputeresolver.model.Dispute;
 import com.hafiz.disputeresolver.model.DisputeStatus;
@@ -58,7 +60,12 @@ public class DisputeService {
 
     @Transactional
     public DisputeResponse saveDefence(UUID id, SaveDefenceRequest request) {
-        Dispute dispute = findDispute(id);
+        Dispute dispute = disputeRepository.findByIdForUpdate(id).orElseThrow(() -> new DisputeNotFoundException(id));
+        String expected = request.expectedDefenceText();
+        String current = Objects.requireNonNullElse(dispute.getDefenceText(), "");
+        if (expected != null && !expected.equals(current)) {
+            throw new DefenceEditConflictException(id);
+        }
         dispute.recordDefenceText(request.defenceText());
         return DisputeResponse.from(disputeRepository.saveAndFlush(dispute));
     }

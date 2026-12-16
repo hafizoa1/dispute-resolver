@@ -248,6 +248,68 @@ class DisputeControllerIntegrationTests {
         assertThat(response.statusCode()).isEqualTo(404);
     }
 
+    // ---- Defence edits based on a stale version (DR-M02 follow-up, found by DR-M03) ----
+
+    @Test
+    void saveBasedOnTheCurrentTextSucceeds() throws Exception {
+        UUID id = idOf(create(minimalDisputeJson()));
+        saveDefence(id, "First version.");
+
+        HttpResponse<String> response = send(putDefenceRequest(id, "Second version.", "First version."));
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(getById(id).get("defenceText").asString()).isEqualTo("Second version.");
+    }
+
+    @Test
+    void firstSaveCanExpectNoDefenceYet() throws Exception {
+        UUID id = idOf(create(minimalDisputeJson()));
+
+        HttpResponse<String> response = send(putDefenceRequest(id, "First version.", ""));
+
+        assertThat(response.statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void saveBasedOnAnOutdatedVersionIsRefusedAndChangesNothing() throws Exception {
+        UUID id = idOf(create(minimalDisputeJson()));
+        saveDefence(id, "First version.");
+        saveDefence(id, "Newer version from another tab.");
+
+        HttpResponse<String> response = send(putDefenceRequest(id, "Edit based on the first version.", "First version."));
+
+        assertThat(response.statusCode()).isEqualTo(409);
+        assertThat(mapper.readTree(response.body()).get("title").asString()).isEqualTo("Defence changed elsewhere");
+        assertThat(getById(id).get("defenceText").asString()).isEqualTo("Newer version from another tab.");
+    }
+
+    @Test
+    void saveWithoutAnExpectedVersionStaysUnconditional() throws Exception {
+        UUID id = idOf(create(minimalDisputeJson()));
+        saveDefence(id, "First version.");
+
+        HttpResponse<String> response = send(putDefenceRequest(id, "Overwrite."));
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(getById(id).get("defenceText").asString()).isEqualTo("Overwrite.");
+    }
+
+    private String minimalDisputeJson() {
+        return """
+                {"transactionReference": "%s", "amountMinor": 5000, "currency": "NGN", "description": "defence edit test"}
+                """.formatted(newReference());
+    }
+
+    private HttpRequest putDefenceRequest(UUID id, String defenceText, String expectedDefenceText) {
+        String json = """
+                {"defenceText": %s, "expectedDefenceText": %s}
+                """.formatted(quote(defenceText), quote(expectedDefenceText));
+        return HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/disputes/" + id + "/defence"))
+                .header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(json.getBytes(StandardCharsets.UTF_8)))
+                .build();
+    }
+
     private String newReference() {
         return "dispute-test-ref-" + UUID.randomUUID();
     }
