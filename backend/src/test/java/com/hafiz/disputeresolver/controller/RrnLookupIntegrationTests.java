@@ -45,7 +45,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // Each test uses fresh references, so tests never collide with each other or reruns.
 @ActiveProfiles("demo")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "spring.datasource.url=${DB_URL:jdbc:postgresql://localhost:5432/disputes}",
+        "spring.datasource.url=${DB_URL}",
         "spring.datasource.username=${DB_USERNAME:dispute_resolver}",
         "spring.datasource.password=${DB_PASSWORD:dispute_resolver}",
         "app.moniepoint.webhook-secret=dr03b-synthetic-secret",

@@ -113,6 +113,38 @@ survive, and a JSON number is rejected. Only the card part of an order can carry
 Synthetic fields: the webhook's `data.rrn` and `data.transactionDate`, and the dispute's `rrn`
 and `originalTransactionDate`.
 
+## Databases
+
+Three separate databases, never mixed:
+
+| Database | Where | Used by | What a reset removes |
+|---|---|---|---|
+| `disputes` | local Postgres, port 5432 | `./mvnw spring-boot:run` (normal profile), your own dev work | No reset is provided. Tests are blocked from touching it. |
+| `dispute_resolver_test` | local Postgres, port 5432 | `./mvnw test` only | Recreating it removes everything in it. Tests also delete their own fixture rows by prefix. |
+| `dispute_resolver_demo` | Docker (`compose.demo.yml`), `127.0.0.1:5433` | the `demo` profile and the simulator | `down -v` removes **all** demo disputes, payments, till orders, evidence records and approvals. `rm -rf backend/uploads-demo` removes the demo evidence files. |
+
+**Tests refuse to run against anything but a test database.** Every Spring test checks `DB_URL`
+before it starts, which is before Liquibase or any fixture touches data. If `DB_URL` is unset, or
+names a database that doesn't end in `_test` (such as `disputes` or `dispute_resolver_demo`), the
+run fails with "Refusing to run database tests" and changes nothing.
+
+```bash
+# Create the test database once (local Postgres, same role as the app)
+createdb -O dispute_resolver dispute_resolver_test
+
+# Run the backend tests
+cd backend
+DB_URL=jdbc:postgresql://localhost:5432/dispute_resolver_test ./mvnw test
+
+# Start the test database from scratch (removes everything in it)
+psql -d postgres -c "DROP DATABASE IF EXISTS dispute_resolver_test WITH (FORCE);"
+createdb -O dispute_resolver dispute_resolver_test
+```
+
+Demo and test data are synthetic only. Simulator presets generate fresh references on every run,
+so a preset can be run repeatedly without collisions. Never load real merchant records into
+either database.
+
 ## Demo sandbox (local only)
 
 The synthetic seed endpoints exist **only under the `demo` profile**:
@@ -132,8 +164,9 @@ docker compose -f compose.demo.yml up -d --wait
 # Stop (data kept)
 docker compose -f compose.demo.yml down
 
-# Reset (deletes all demo data and demo uploads)
+# Reset: stop the backend first, then delete all demo data and demo uploads
 docker compose -f compose.demo.yml down -v && rm -rf backend/uploads-demo
+docker compose -f compose.demo.yml up -d --wait   # empty database; the backend rebuilds the schema on start
 ```
 
 Use fresh references (order number, card reference) for each scenario run. Reusing an order
@@ -220,10 +253,10 @@ callback/tunnel and verify its subscription authentication against an actual eve
 
 ### Tests
 
-Against a dedicated local test PostgreSQL database using `DB_URL`/`DB_USERNAME`/`DB_PASSWORD`:
+Against the dedicated test database only (see "Databases"; any other `DB_URL` is refused):
 
 ```bash
-./mvnw test
+DB_URL=jdbc:postgresql://localhost:5432/dispute_resolver_test ./mvnw test
 ```
 
 New tests cover an independently calculated UTF-8 signature vector, byte/header tampering,

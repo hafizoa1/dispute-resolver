@@ -50,7 +50,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // own database (compose.demo.yml) is never touched by tests.
 @ActiveProfiles("demo")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "spring.datasource.url=${DB_URL:jdbc:postgresql://localhost:5432/disputes}",
+        "spring.datasource.url=${DB_URL}",
         "spring.datasource.username=${DB_USERNAME:dispute_resolver}",
         "spring.datasource.password=${DB_PASSWORD:dispute_resolver}",
         "app.moniepoint.webhook-secret=" + TillReceiptIntegrationTests.SECRET,
