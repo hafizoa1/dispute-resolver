@@ -226,6 +226,21 @@ class RrnLookupIntegrationTests {
     }
 
     @Test
+    void onePaymentReportedWithConflictingAttemptReferencesNeedsReview() throws Exception {
+        Sale sale = freshSale();
+        Sale otherAttempt = new Sale(sale.orderNumber() + "-B", "PAY-TCONFLICT" + sale.rrn().substring(6),
+                sale.providerReference(), sale.rrn());
+        seedTillOrder(sale.orderNumber(), sale.paymentAttempt());
+        seedTillOrder(otherAttempt.orderNumber(), otherAttempt.paymentAttempt());
+        // The same provider payment (same MP reference) delivered twice, naming different attempts.
+        sendPayment(sale, sale.rrn(), TODAY, "APPROVED");
+        sendPayment(otherAttempt, sale.rrn(), TODAY, "APPROVED");
+        UUID disputeId = createRrnNotice(sale.rrn(), TODAY);
+
+        assertNeedsReview(caseOf(disputeId).get("tillReceipt"), "different card payment attempt references");
+    }
+
+    @Test
     void paymentWithoutACardPaymentAttemptReferenceNeedsReview() throws Exception {
         Sale sale = freshSale();
         seedTillOrder(sale.orderNumber(), sale.paymentAttempt());

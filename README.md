@@ -118,6 +118,10 @@ survive, and a JSON number is rejected. Only the card part of an order can carry
 Synthetic fields: the webhook's `data.rrn` and `data.transactionDate`, and the dispute's `rrn`
 and `originalTransactionDate`.
 
+Flow diagram, identifier table and every needs-review case:
+[docs/flows/dispute-to-receipt.md](docs/flows/dispute-to-receipt.md). RRN intake stays synthetic
+until M13 validates it against a real notice.
+
 ## Browser smoke tests
 
 Real browser journeys (Playwright, headless Google Chrome) against the full stack: React ->
