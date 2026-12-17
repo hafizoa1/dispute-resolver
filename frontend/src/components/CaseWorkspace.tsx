@@ -7,6 +7,7 @@ import { ApprovalPanel, type HeldPreview } from './ApprovalPanel';
 import { DefenceEditor } from './DefenceEditor';
 import { DisputeSummary } from './DisputeSummary';
 import { EvidenceSection } from './EvidenceSection';
+import { NextSteps } from './NextSteps';
 import { ReviewPanel } from './ReviewPanel';
 
 interface CaseWorkspaceProps {
@@ -18,7 +19,7 @@ interface CaseWorkspaceProps {
 // for the defence, and the preview being considered. Whether that preview is out of date
 // is computed on every render, never stored.
 export function CaseWorkspace({ caseView, review }: CaseWorkspaceProps) {
-  const { dispute, evidence } = caseView;
+  const { dispute, evidence, tillReceipt } = caseView;
   const { id: disputeId, defenceText } = dispute;
   const { evidenceCitations } = review;
   const savedDefence = defenceText ?? '';
@@ -39,6 +40,7 @@ export function CaseWorkspace({ caseView, review }: CaseWorkspaceProps) {
   return (
     <div className="stack">
       <DisputeSummary dispute={dispute} />
+      <NextSteps dispute={dispute} tillReceipt={tillReceipt} citations={evidenceCitations} selectedIds={selectedIds} />
       <AmountsPanel caseView={caseView} />
       <ReviewPanel review={review} />
       <EvidenceSection

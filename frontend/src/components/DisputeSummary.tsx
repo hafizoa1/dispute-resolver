@@ -13,6 +13,14 @@ function reasonLabel(reason: DisputeReason | null): string {
   return REASON_LABELS[reason];
 }
 
+// No countdown is ever derived: an unknown deadline sends the merchant to the notice.
+function deadline(responseDueAt: string | null): string {
+  if (!responseDueAt) {
+    return 'unknown: check the original notice';
+  }
+  return dateTime(responseDueAt);
+}
+
 export function DisputeSummary({ dispute }: { dispute: Dispute }) {
   const {
     id, providerDisputeReference, customerClaim, reasonCode, status, responseDueAt, transactionReference, rrn,
@@ -30,7 +38,7 @@ export function DisputeSummary({ dispute }: { dispute: Dispute }) {
         <dt>Status</dt>
         <dd>{status}</dd>
         <dt>Response deadline</dt>
-        <dd>{dateTime(responseDueAt)}</dd>
+        <dd>{deadline(responseDueAt)}</dd>
         <dt>Provider transaction reference</dt>
         <dd>{transactionReference ?? 'not in the notice'}</dd>
         <dt>RRN</dt>

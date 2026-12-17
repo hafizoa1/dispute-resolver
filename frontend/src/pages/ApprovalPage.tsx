@@ -37,6 +37,10 @@ function ApprovalView({ disputeId, approval }: { disputeId: string; approval: De
     <section className="stack">
       <p><Link to={`/disputes/${disputeId}`}>Back to the case</Link></p>
       <h1>Approved defence</h1>
+      <p className="warning" role="status">
+        <strong>Approved locally. Not submitted.</strong> This app doesn't send defences anywhere; submit it
+        through your provider's dispute process.
+      </p>
       <p className="hint">This is a frozen snapshot. Later edits to the case don't change it.</p>
       <dl>
         <dt>Approved</dt>

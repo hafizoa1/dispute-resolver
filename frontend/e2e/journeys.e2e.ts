@@ -172,3 +172,52 @@ test('malformed and unknown links have a route back', async ({ page }) => {
   await page.goto('/no-such-page');
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
 });
+
+test('next steps: split sale, ambiguous match, then an attached but unselected service record', async ({ page }) => {
+  const nextSteps = card(page, 'What to do next');
+
+  const splitSaleId = await runPreset(page, 'RRN notice: split sale');
+  await page.goto(`/disputes/${splitSaleId}`);
+  await expect(nextSteps).toContainText('The receipt links the payment, but doesn’t show the meal was served.');
+  await expect(nextSteps).toContainText('Upload a record that shows the service was provided');
+  await expect(nextSteps).toContainText('Deadline unknown: check the original notice');
+  await expect(valueOf(page, 'Response deadline')).toHaveText('unknown: check the original notice');
+
+  // Attach a kitchen ticket declared to show the meal was served, but don't select it.
+  const rrn = (await valueOf(page, 'RRN').first().innerText()).trim();
+  await page.getByLabel('File (max 10 MB)').setInputFiles({
+    name: 'kitchen-ticket.txt', mimeType: 'text/plain', buffer: Buffer.from('Kitchen ticket: table 4, served.'),
+  });
+  await page.getByRole('button', { name: 'Upload' }).click();
+  await page.getByRole('button', { name: 'Add observation' }).click();
+  await page.getByLabel('What does this record show?').fill('The kitchen ticket for the disputed order.');
+  await page.getByLabel('Payment reference this record is for').fill(rrn);
+  await page.getByLabel('I declare this record shows the meal or service was provided').check();
+  await page.getByRole('button', { name: 'Save observation' }).click();
+
+  await expect(nextSteps).toContainText('kitchen-ticket.txt is attached and shows the service was provided. Select it and preview.');
+  await expect(nextSteps).not.toContainText('Upload');
+
+  await page.getByLabel('Include in defence').check();
+  await expect(nextSteps).toContainText('Write your defence, then preview and approve it.');
+  await expect(nextSteps).not.toContainText('Select it');
+
+  const ambiguousId = await runPreset(page, 'RRN notice: two payments share the RRN');
+  await page.goto(`/disputes/${ambiguousId}`);
+  await expect(nextSteps).toContainText('couldn\'t be linked to a till receipt');
+  await expect(nextSteps).toContainText('Check the RRN and original transaction date');
+  await expect(nextSteps).not.toContainText('receipt links the payment');
+});
+
+test('an approval says it was approved locally and not submitted', async ({ page }) => {
+  const disputeId = await runPreset(page, 'DR-01 manual upload');
+  await page.goto(`/disputes/${disputeId}`);
+  await defenceBox(page).fill('Approved locally only.');
+  await page.getByRole('button', { name: 'Save and preview defence' }).click();
+  await page.getByRole('button', { name: 'Approve defence' }).click();
+  await expect(page).toHaveURL(/\/approvals\//);
+  await expect(page.getByText('Approved locally. Not submitted.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Back to the case' }).click();
+  await expect(page.getByText('Approved locally. Not submitted.')).toHaveCount(0);
+});
