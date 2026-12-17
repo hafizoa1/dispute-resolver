@@ -195,7 +195,7 @@ test('next steps: split sale, ambiguous match, then an attached but unselected s
   await page.getByLabel('I declare this record shows the meal or service was provided').check();
   await page.getByRole('button', { name: 'Save observation' }).click();
 
-  await expect(nextSteps).toContainText('kitchen-ticket.txt is attached and shows the service was provided. Select it and preview.');
+  await expect(nextSteps).toContainText('kitchen-ticket.txt: You marked this record as evidence of service. Select it and preview.');
   await expect(nextSteps).not.toContainText('Upload');
 
   await page.getByLabel('Include in defence').check();

@@ -73,7 +73,7 @@ function serviceRecordStep(
   const prefix = servicePrefix(tillReceipt);
   const unselected = supporting[0];
   if (unselected) {
-    return `${prefix}${unselected.fileName} is attached and shows the service was provided. Select it and preview.`;
+    return `${prefix}${unselected.fileName}: You marked this record as evidence of service. Select it and preview.`;
   }
   return `${prefix}Upload a record that shows the service was provided, add an observation saying so for `
     + `${paymentReference(dispute) ?? 'this payment'}, and select it.`;

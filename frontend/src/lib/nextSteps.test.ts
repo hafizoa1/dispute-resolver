@@ -77,7 +77,7 @@ describe('nextSteps', () => {
 
   it('points at an attached but unselected record instead of asking for an upload', () => {
     const [step] = nextSteps(input({ citations: [citation('kitchen-ticket')] }));
-    expect(step).toContain('kitchen-ticket.txt is attached');
+    expect(step).toContain('kitchen-ticket.txt: You marked this record as evidence of service. Select it and preview.');
     expect(step).toContain('Select it and preview.');
     expect(step).not.toContain('Upload');
   });
