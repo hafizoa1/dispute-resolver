@@ -33,7 +33,7 @@ export function useDemoStatus() {
 export function useRunScenario() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (scenario: Scenario) => scenario.run(),
+    mutationFn: ({ scenario, runLabel }: { scenario: Scenario; runLabel: string | null }) => scenario.run(runLabel),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: disputeKeys.lists() }),
   });
 }

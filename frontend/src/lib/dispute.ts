@@ -7,3 +7,9 @@ export function paymentReference(dispute: Dispute): string | null {
   const { transactionReference, rrn } = dispute;
   return transactionReference ?? rrn;
 }
+
+// How a dispute is named on screen: the provider's case ID, otherwise our own ID.
+export function disputeLabel(dispute: Dispute): string {
+  const { providerDisputeReference, id } = dispute;
+  return `Dispute ${providerDisputeReference ?? id}`;
+}

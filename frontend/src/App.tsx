@@ -1,4 +1,5 @@
-import { Link, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
+import { AppHeader } from './components/AppHeader';
 import { ApprovalPage } from './pages/ApprovalPage';
 import { CasePage } from './pages/CasePage';
 import { InboxPage } from './pages/InboxPage';
@@ -8,10 +9,7 @@ import { SimulatorPage } from './pages/SimulatorPage';
 export function App() {
   return (
     <>
-      <header className="app-header row">
-        <Link to="/">Dispute Resolver</Link>
-        <Link to="/simulator" className="hint">Simulator (demo)</Link>
-      </header>
+      <AppHeader />
       <main className="app-main">
         <Routes>
           <Route path="/" element={<InboxPage />} />

@@ -1,8 +1,10 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { currentRunLabel } from './test-data';
 
-// Runs a simulator preset (fresh references every time) and returns the new dispute's ID.
+// Runs a simulator preset (fresh references every time, labelled with this test run so
+// teardown can remove them) and returns the new dispute's ID.
 export async function runPreset(page: Page, title: string): Promise<string> {
-  await page.goto('/simulator');
+  await page.goto(`/simulator?runLabel=${currentRunLabel()}`);
   const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
   await card.getByRole('button', { name: 'Run scenario' }).click();
   const caseLink = card.getByRole('link', { name: 'Open merchant case' });
@@ -34,4 +36,8 @@ export async function savedDefenceText(page: Page, disputeId: string): Promise<s
   expect(response.ok()).toBe(true);
   const dispute = await response.json();
   return dispute.defenceText;
+}
+
+export function breadcrumb(page: Page): Locator {
+  return page.getByRole('navigation', { name: 'Breadcrumb' });
 }

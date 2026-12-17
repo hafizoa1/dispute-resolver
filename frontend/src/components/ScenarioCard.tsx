@@ -3,7 +3,7 @@ import { useRunScenario } from '../api/queries';
 import type { Scenario } from '../lib/scenarios';
 import { ErrorMessage } from './ErrorMessage';
 
-export function ScenarioCard({ scenario }: { scenario: Scenario }) {
+export function ScenarioCard({ scenario, runLabel }: { scenario: Scenario; runLabel: string | null }) {
   const { title, setup, expect } = scenario;
   const runScenario = useRunScenario();
   const { data: disputeId, error, isPending } = runScenario;
@@ -14,7 +14,7 @@ export function ScenarioCard({ scenario }: { scenario: Scenario }) {
       <p>{setup}</p>
       <p className="hint">Expect: {expect}</p>
       <div className="row">
-        <button type="button" onClick={() => runScenario.mutate(scenario)} disabled={isPending}>
+        <button type="button" onClick={() => runScenario.mutate({ scenario, runLabel })} disabled={isPending}>
           Run scenario
         </button>
         {isPending && <span>Creating records…</span>}

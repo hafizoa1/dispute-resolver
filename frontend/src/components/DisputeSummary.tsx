@@ -1,4 +1,5 @@
 import type { Dispute, DisputeReason } from '../api/types';
+import { disputeLabel } from '../lib/dispute';
 import { dateTime } from '../lib/format';
 
 const REASON_LABELS: Record<DisputeReason, string> = {
@@ -23,13 +24,13 @@ function deadline(responseDueAt: string | null): string {
 
 export function DisputeSummary({ dispute }: { dispute: Dispute }) {
   const {
-    id, providerDisputeReference, customerClaim, reasonCode, status, responseDueAt, transactionReference, rrn,
+    customerClaim, reasonCode, status, responseDueAt, transactionReference, rrn,
     originalTransactionDate,
   } = dispute;
 
   return (
     <section>
-      <h1>Dispute {providerDisputeReference ?? id}</h1>
+      <h1>{disputeLabel(dispute)}</h1>
       <dl>
         <dt>Customer claim</dt>
         <dd>{customerClaim ?? 'not recorded'}</dd>

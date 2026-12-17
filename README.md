@@ -163,7 +163,15 @@ Covered: split sale appears in the inbox with separate amounts, and the server r
 receipt-only rebuttal; missing, ambiguous and unlinked matches attach no receipt; the DR-01
 approved snapshot reads back unchanged; stale preview recovery across two tabs; an edited tab
 can't overwrite a newer saved defence; the inbox filter survives a reload; broken links have a
-way back. The journeys use your installed Google Chrome. Set `E2E_BROWSER_CHANNEL=chromium` to
+way back; "what to do next" advice; resent notices; navigation. The journeys use your installed Google Chrome.
+
+**Tests clean up after themselves.** Each run gets a label (`E2ERUN` + a UTC timestamp, e.g.
+`E2ERUN20261217204031`) that the simulator puts into every reference it creates. When the run
+ends, pass or fail, Playwright's teardown calls the demo-only `DELETE /api/demo/test-data?runLabel=…`,
+which removes that run's disputes, evidence (records and files), approvals, till orders and card
+payments. Each run also starts by sweeping up any labelled leftovers from an earlier run that was
+killed before its teardown (`runLabel=E2ERUN` matches every run). Records you create by clicking
+the simulator yourself carry no label and are never touched. One run at a time is assumed. Set `E2E_BROWSER_CHANNEL=chromium` to
 use Playwright's own browser (`npx playwright install chromium`) instead.
 
 ## Databases

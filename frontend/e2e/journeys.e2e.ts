@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { card, defenceBox, runPreset, savedDefenceText, valueOf } from './support';
+import { breadcrumb, card, defenceBox, runPreset, savedDefenceText, valueOf } from './support';
 
 // DR-M03: real browser -> Spring -> Docker Postgres journeys. Every journey creates its
 // own data through the demo simulator with fresh references, so the file can be re-run.
@@ -93,7 +93,7 @@ test('DR-01 manual upload: an approved snapshot reads back unchanged', async ({ 
   const approvalUrl = page.url();
   await expect(page.locator('blockquote')).toHaveText('Original approved defence.');
 
-  await page.getByRole('link', { name: 'Back to the case' }).click();
+  await breadcrumb(page).getByRole('link', { name: /^Dispute / }).click();
   await defenceBox(page).fill('Edited after approval.');
   await page.getByRole('button', { name: 'Save defence' }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
@@ -218,7 +218,7 @@ test('an approval says it was approved locally and not submitted', async ({ page
   await expect(page).toHaveURL(/\/approvals\//);
   await expect(page.getByText('Approved locally. Not submitted.')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Back to the case' }).click();
+  await breadcrumb(page).getByRole('link', { name: /^Dispute / }).click();
   await expect(page.getByText('Approved locally. Not submitted.')).toHaveCount(0);
 });
 
@@ -233,4 +233,33 @@ test('a resent notice keeps one case; different details flag it without overwrit
   const caseId = (await page.getByRole('heading', { level: 1 }).innerText()).replace('Dispute ', '');
   const disputes = await (await page.request.get('/api/disputes')).json();
   expect(disputes.filter((d: { providerDisputeReference: string }) => d.providerDisputeReference === caseId)).toHaveLength(1);
+});
+
+test('every page has a way back: header nav and breadcrumbs', async ({ page }) => {
+  const mainNav = page.getByRole('navigation', { name: 'Main' });
+  const disputeId = await runPreset(page, 'DR-01 manual upload');
+  await expect(mainNav.getByRole('link', { name: 'Simulator (demo)' })).toHaveAttribute('aria-current', 'page');
+
+  // Simulator -> inbox through the header.
+  await mainNav.getByRole('link', { name: 'Disputes' }).click();
+  await expect(page.getByRole('heading', { name: 'Disputes', level: 1 })).toBeVisible();
+  await expect(mainNav.getByRole('link', { name: 'Disputes' })).toHaveAttribute('aria-current', 'page');
+
+  // Case -> inbox through the breadcrumb; the case still counts as part of Disputes.
+  await page.goto(`/disputes/${disputeId}`);
+  await expect(mainNav.getByRole('link', { name: 'Disputes' })).toHaveAttribute('aria-current', 'page');
+  await breadcrumb(page).getByRole('link', { name: 'Disputes' }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  // Approval -> case -> inbox through the breadcrumbs.
+  await page.goto(`/disputes/${disputeId}`);
+  await defenceBox(page).fill('Navigation check.');
+  await page.getByRole('button', { name: 'Save and preview defence' }).click();
+  await page.getByRole('button', { name: 'Approve defence' }).click();
+  await expect(page).toHaveURL(/\/approvals\//);
+  await expect(breadcrumb(page).getByText('Approved defence')).toHaveAttribute('aria-current', 'page');
+  await breadcrumb(page).getByRole('link', { name: /^Dispute / }).click();
+  await expect(page).toHaveURL(new RegExp(`/disputes/${disputeId}$`));
+  await breadcrumb(page).getByRole('link', { name: 'Disputes' }).click();
+  await expect(page.getByRole('heading', { name: 'Disputes', level: 1 })).toBeVisible();
 });

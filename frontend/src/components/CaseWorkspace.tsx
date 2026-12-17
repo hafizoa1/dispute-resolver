@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import type { CaseView, Review } from '../api/types';
+import { disputeLabel } from '../lib/dispute';
 import { caseBasis } from '../lib/previewBasis';
 import { useDefenceDraft } from '../lib/useDefenceDraft';
 import { AmountsPanel } from './AmountsPanel';
 import { ApprovalPanel, type HeldPreview } from './ApprovalPanel';
+import { Breadcrumbs } from './Breadcrumbs';
 import { DefenceEditor } from './DefenceEditor';
 import { DisputeSummary } from './DisputeSummary';
 import { EvidenceSection } from './EvidenceSection';
@@ -39,6 +41,7 @@ export function CaseWorkspace({ caseView, review }: CaseWorkspaceProps) {
 
   return (
     <div className="stack">
+      <Breadcrumbs crumbs={[{ label: 'Disputes', to: '/' }, { label: disputeLabel(dispute) }]} />
       <DisputeSummary dispute={dispute} />
       <NextSteps dispute={dispute} tillReceipt={tillReceipt} citations={evidenceCitations} selectedIds={selectedIds} />
       <AmountsPanel caseView={caseView} />

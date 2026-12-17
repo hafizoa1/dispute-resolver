@@ -9,16 +9,26 @@ export interface Scenario {
   title: string;
   setup: string;
   expect: string;
-  run: () => Promise<string>;
+  // runLabel is set only by browser test runs (see e2e/), so their records can be cleaned up.
+  run: (runLabel: string | null) => Promise<string>;
 }
 
 const CURRENCY = 'NGN';
 const CARD_PAYMENT = 2_000_000; // ₦20,000
 const CASH_PAYMENT = 1_000_000; // ₦10,000
 
-// Fresh references per run, so repeated runs never collide (e.g. a duplicate order number).
-function newRunReferences() {
-  const runId = crypto.randomUUID().slice(0, 8).toUpperCase();
+// A fresh ID per run, so repeated runs never collide (e.g. a duplicate order number). A
+// browser test run's label goes in front, so every reference it creates carries it.
+function newRunId(runLabel: string | null): string {
+  const randomPart = crypto.randomUUID().slice(0, 8).toUpperCase();
+  if (!runLabel) {
+    return randomPart;
+  }
+  return `${runLabel}-${randomPart}`;
+}
+
+function newRunReferences(runLabel: string | null) {
+  const runId = newRunId(runLabel);
   return {
     orderNumber: `SIM-${runId}`,
     cardReference: `SIM-CARD-${runId}`,
@@ -66,8 +76,8 @@ interface RrnSale {
   disputeId: string;         // provider dispute ID, e.g. DSP-DEMO-…
 }
 
-function newRrnSale(): RrnSale {
-  const runId = crypto.randomUUID().slice(0, 8).toUpperCase();
+function newRrnSale(runLabel: string | null): RrnSale {
+  const runId = newRunId(runLabel);
   const [random] = crypto.getRandomValues(new Uint32Array(1));
   return {
     orderNumber: `ORD-DEMO-${runId}`,
@@ -125,8 +135,8 @@ async function sendRrnNotice(sale: RrnSale, rrn: string | undefined): Promise<st
 }
 
 // A second ₦30,000 sale at the same moment with its own RRN: the lookup must never attach it.
-async function seedLookalikeSale() {
-  const lookalike = newRrnSale();
+async function seedLookalikeSale(runLabel: string | null) {
+  const lookalike = newRrnSale(runLabel);
   await checkout(lookalike, lookalike.paymentAttempt);
   await settleCardPayment(lookalike, lookalike.rrn);
 }
@@ -137,11 +147,11 @@ const rrnScenarios: Scenario[] = [
     title: 'RRN notice: split sale',
     setup: '₦30,000 restaurant sale paid ₦20,000 by card and ₦10,000 in cash, with the card payment attempt linked at checkout. A lookalike ₦30,000 sale happens at the same moment. The notice gives only the RRN and date.',
     expect: 'The matched ₦20,000 card payment is shown, then the ₦30,000 receipt with its card/cash split - never the lookalike. Approval stays blocked until evidence documenting the RRN declares the meal was provided.',
-    run: async () => {
-      const sale = newRrnSale();
+    run: async (runLabel) => {
+      const sale = newRrnSale(runLabel);
       await checkout(sale, sale.paymentAttempt);
       await settleCardPayment(sale, sale.rrn);
-      await seedLookalikeSale();
+      await seedLookalikeSale(runLabel);
       return sendRrnNotice(sale, sale.rrn);
     },
   },
@@ -150,8 +160,8 @@ const rrnScenarios: Scenario[] = [
     title: 'RRN notice: RRN missing',
     setup: 'A ₦30,000 sale exists, but the notice arrives without an RRN.',
     expect: 'Needs review: the notice has no RRN. No receipt is attached, even though a sale with the same amount exists.',
-    run: async () => {
-      const sale = newRrnSale();
+    run: async (runLabel) => {
+      const sale = newRrnSale(runLabel);
       await checkout(sale, sale.paymentAttempt);
       await settleCardPayment(sale, sale.rrn);
       return sendRrnNotice(sale, undefined);
@@ -162,9 +172,9 @@ const rrnScenarios: Scenario[] = [
     title: 'RRN notice: two payments share the RRN',
     setup: 'Two different approved card payments report the same RRN on the same date.',
     expect: 'Needs review: 2 approved card payments share the RRN. No receipt is attached.',
-    run: async () => {
-      const sale = newRrnSale();
-      const other = newRrnSale();
+    run: async (runLabel) => {
+      const sale = newRrnSale(runLabel);
+      const other = newRrnSale(runLabel);
       await checkout(sale, sale.paymentAttempt);
       await settleCardPayment(sale, sale.rrn);
       await checkout(other, other.paymentAttempt);
@@ -177,8 +187,8 @@ const rrnScenarios: Scenario[] = [
     title: 'RRN notice: no checkout link',
     setup: 'The card payment matches the RRN, but the till never recorded the payment attempt on the order.',
     expect: 'Needs review: no till order is linked to the payment attempt. No receipt is attached, even though an order with the same amounts exists.',
-    run: async () => {
-      const sale = newRrnSale();
+    run: async (runLabel) => {
+      const sale = newRrnSale(runLabel);
       await checkout(sale, null);
       await settleCardPayment(sale, sale.rrn);
       return sendRrnNotice(sale, sale.rrn);
@@ -192,8 +202,8 @@ const transactionReferenceScenarios: Scenario[] = [
     title: 'Split sale',
     setup: 'Till order of ₦30,000 paid ₦20,000 by card and ₦10,000 in cash. The ₦20,000 card payment is disputed as "meal not received".',
     expect: 'The receipt is matched and its total still shows ₦30,000. Approval stays blocked until a selected evidence item declares the meal was provided.',
-    run: async () => {
-      const { orderNumber, cardReference, disputeReference } = newRunReferences();
+    run: async (runLabel) => {
+      const { orderNumber, cardReference, disputeReference } = newRunReferences(runLabel);
       await createSplitSaleOrder(orderNumber, cardReference);
       await api.sendDemoCardPayment({ transactionReference: cardReference, amount: CARD_PAYMENT });
       return createMealNotReceivedDispute(cardReference, disputeReference);
@@ -204,8 +214,8 @@ const transactionReferenceScenarios: Scenario[] = [
     title: 'Missing match',
     setup: 'Same sale and card payment, but the till never recorded which card payment it was.',
     expect: 'Till receipt shows "needs review" with the reason, and no receipt. Same amounts and date must not be used to guess.',
-    run: async () => {
-      const { orderNumber, cardReference, disputeReference } = newRunReferences();
+    run: async (runLabel) => {
+      const { orderNumber, cardReference, disputeReference } = newRunReferences(runLabel);
       await createSplitSaleOrder(orderNumber, null);
       await api.sendDemoCardPayment({ transactionReference: cardReference, amount: CARD_PAYMENT });
       return createMealNotReceivedDispute(cardReference, disputeReference);
@@ -216,8 +226,8 @@ const transactionReferenceScenarios: Scenario[] = [
     title: 'Ambiguous match',
     setup: 'Two till orders both recorded the same card payment.',
     expect: 'Till receipt shows "needs review" naming both orders, and no receipt.',
-    run: async () => {
-      const { orderNumber, cardReference, disputeReference } = newRunReferences();
+    run: async (runLabel) => {
+      const { orderNumber, cardReference, disputeReference } = newRunReferences(runLabel);
       await createSplitSaleOrder(`${orderNumber}-A`, cardReference);
       await createSplitSaleOrder(`${orderNumber}-B`, cardReference);
       await api.sendDemoCardPayment({ transactionReference: cardReference, amount: CARD_PAYMENT });
@@ -229,8 +239,8 @@ const transactionReferenceScenarios: Scenario[] = [
     title: 'Notice sent again',
     setup: 'The same dispute notice (same provider case ID) arrives twice, then a third time with a different amount.',
     expect: 'Still one case. The identical resend returns it unchanged; the different one is refused (409) and the case is flagged, keeping the original ₦20,000.',
-    run: async () => {
-      const { orderNumber, cardReference, disputeReference } = newRunReferences();
+    run: async (runLabel) => {
+      const { orderNumber, cardReference, disputeReference } = newRunReferences(runLabel);
       await createSplitSaleOrder(orderNumber, cardReference);
       await api.sendDemoCardPayment({ transactionReference: cardReference, amount: CARD_PAYMENT });
       const disputeId = await createMealNotReceivedDispute(cardReference, disputeReference);
@@ -250,8 +260,8 @@ const transactionReferenceScenarios: Scenario[] = [
     title: 'DR-01 manual upload',
     setup: 'A dispute with no structured reason and no till records. You upload the bill yourself on the case page.',
     expect: 'Upload a bill, save a defence and preview. Edit the defence in a second tab, then approve in the first: 409. Preview again and approve, then edit the case and check the approved snapshot hasn\'t changed.',
-    run: async () => {
-      const { cardReference, disputeReference } = newRunReferences();
+    run: async (runLabel) => {
+      const { cardReference, disputeReference } = newRunReferences(runLabel);
       const { id } = await api.createDispute({
         transactionReference: cardReference,
         amountMinor: CARD_PAYMENT,

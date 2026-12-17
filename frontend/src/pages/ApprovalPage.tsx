@@ -1,9 +1,11 @@
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useApproval } from '../api/queries';
 import type { DefenceApproval } from '../api/types';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 import { AttachmentPreview } from '../components/AttachmentPreview';
 import { LoadError } from '../components/LoadError';
 import { TillReceiptCard } from '../components/TillReceiptCard';
+import { disputeLabel } from '../lib/dispute';
 import { dateTime } from '../lib/format';
 import { NotFoundPage } from './NotFoundPage';
 
@@ -35,7 +37,13 @@ function ApprovalView({ disputeId, approval }: { disputeId: string; approval: De
 
   return (
     <section className="stack">
-      <p><Link to={`/disputes/${disputeId}`}>Back to the case</Link></p>
+      <Breadcrumbs
+        crumbs={[
+          { label: 'Disputes', to: '/' },
+          { label: disputeLabel(dispute), to: `/disputes/${disputeId}` },
+          { label: 'Approved defence' },
+        ]}
+      />
       <h1>Approved defence</h1>
       <p className="warning" role="status">
         <strong>Approved locally. Not submitted.</strong> This app doesn't send defences anywhere; submit it
