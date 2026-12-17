@@ -23,4 +23,12 @@ public interface DisputeRepository extends JpaRepository<Dispute, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select d from Dispute d where d.id = :id")
     Optional<Dispute> findByIdForUpdate(@Param("id") UUID id);
+
+    Optional<Dispute> findByProviderDisputeReference(String providerDisputeReference);
+
+    // Serialises every write that claims a provider case ID, so two notices with the same
+    // ID arriving together can't both see "no case yet" and both create one. Released at
+    // commit. The partial unique index on provider_dispute_reference is the backstop.
+    @Query(value = "select 1 from (select pg_advisory_xact_lock(hashtext(:reference))) locked", nativeQuery = true)
+    Integer lockProviderDisputeReference(@Param("reference") String providerDisputeReference);
 }

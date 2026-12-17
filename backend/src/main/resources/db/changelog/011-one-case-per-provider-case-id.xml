@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+
+    <!-- M05B: one case per provider case ID. Never deletes or merges existing rows: if a
+         database already holds duplicates, the migration stops and says so. -->
+    <changeSet id="011-one-case-per-provider-case-id" author="hafiz">
+        <preConditions onFail="HALT"
+                onFailMessage="Some provider case IDs (disputes.provider_dispute_reference) are used by more than one dispute. Nothing was changed. Resolve the duplicates, then start the app again. To list them: SELECT provider_dispute_reference, count(*) FROM disputes WHERE provider_dispute_reference IS NOT NULL GROUP BY 1 HAVING count(*) > 1;">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM (
+                    SELECT provider_dispute_reference FROM disputes
+                    WHERE provider_dispute_reference IS NOT NULL
+                    GROUP BY provider_dispute_reference HAVING count(*) > 1
+                ) duplicates
+            </sqlCheck>
+        </preConditions>
+        <sql>
+            CREATE UNIQUE INDEX ux_disputes_provider_dispute_reference
+                ON disputes (provider_dispute_reference)
+                WHERE provider_dispute_reference IS NOT NULL
+        </sql>
+        <addColumn tableName="disputes">
+            <column name="notice_conflict" type="TEXT"/>
+            <column name="notice_conflict_at" type="TIMESTAMP WITH TIME ZONE"/>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="disputes" columnName="notice_conflict_at"/>
+            <dropColumn tableName="disputes" columnName="notice_conflict"/>
+            <sql>DROP INDEX ux_disputes_provider_dispute_reference</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
+import com.hafiz.disputeresolver.exception.ConflictingNoticeException;
 import com.hafiz.disputeresolver.exception.DefenceApprovalBlockedException;
 import com.hafiz.disputeresolver.exception.DefenceApprovalNotFoundException;
 import com.hafiz.disputeresolver.exception.DefenceContentChangedException;
@@ -11,6 +12,7 @@ import com.hafiz.disputeresolver.exception.DefenceEditConflictException;
 import com.hafiz.disputeresolver.exception.DefenceNotSavedException;
 import com.hafiz.disputeresolver.exception.DisputeNotFoundException;
 import com.hafiz.disputeresolver.exception.EvidenceNotFoundException;
+import com.hafiz.disputeresolver.exception.ProviderCaseIdInUseException;
 import com.hafiz.disputeresolver.moniepoint.WebhookException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -72,6 +74,23 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleDefenceContentChanged(DefenceContentChangedException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
         problem.setTitle("Defence content changed");
+        return problem;
+    }
+
+    @ExceptionHandler(ConflictingNoticeException.class)
+    public ProblemDetail handleConflictingNotice(ConflictingNoticeException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setTitle("Conflicting notice");
+        problem.setProperty("disputeId", ex.getDisputeId());
+        problem.setProperty("differences", ex.getDifferences());
+        return problem;
+    }
+
+    @ExceptionHandler(ProviderCaseIdInUseException.class)
+    public ProblemDetail handleProviderCaseIdInUse(ProviderCaseIdInUseException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setTitle("Provider case ID in use");
+        problem.setProperty("disputeId", ex.getDisputeId());
         return problem;
     }
 

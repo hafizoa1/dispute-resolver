@@ -29,6 +29,10 @@ function caseSteps(
   selectedIds: string[],
 ): string[] {
   const steps: string[] = [];
+  if (dispute.noticeConflict) {
+    steps.push(`A later notice with this case ID had different details (${dispute.noticeConflict}). `
+      + 'The case wasn’t changed. Check which details are right with your provider.');
+  }
   if (tillReceipt.status !== 'MATCHED') {
     steps.push(unmatchedStep(tillReceipt));
   }

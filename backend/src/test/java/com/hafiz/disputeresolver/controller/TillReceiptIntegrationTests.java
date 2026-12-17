@@ -417,9 +417,9 @@ class TillReceiptIntegrationTests {
         String json = """
                 {"transactionReference": "%s", "amountMinor": 2000000, "currency": "NGN",
                  "description": "Synthetic dispute notice TEST-DISPUTE-017",
-                 "providerDisputeReference": "TEST-DISPUTE-017",
+                 "providerDisputeReference": "TEST-DISPUTE-017-%s",
                  "customerClaim": "%s", "reasonCode": "%s"}
-                """.formatted(cardReference, customerClaim, reasonCode);
+                """.formatted(cardReference, UUID.randomUUID(), customerClaim, reasonCode);
         HttpResponse<String> response = postJson("/api/disputes", json);
         assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
         JsonNode body = mapper.readTree(response.body());

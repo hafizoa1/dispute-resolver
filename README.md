@@ -122,6 +122,26 @@ Flow diagram, identifier table and every needs-review case:
 [docs/flows/dispute-to-receipt.md](docs/flows/dispute-to-receipt.md). RRN intake stays synthetic
 until M13 validates it against a real notice.
 
+## Duplicate dispute notices (M05B, synthetic)
+
+One case per provider case ID (`providerDisputeReference`) on `POST /api/disputes`:
+
+| Notice | Result |
+|---|---|
+| New case ID | `201`, a new case |
+| Same case ID, same details (a replay) | `200`, the existing case, unchanged |
+| Same case ID, materially different details | `409 "Conflicting notice"` with `disputeId` and `differences`. The existing case is **flagged** (`noticeConflict`), never overwritten |
+| Different case IDs on the same payment | Separate cases |
+| No case ID | Always a new case. Nothing is matched by RRN, payment or amount |
+
+"Material" means the payment identifiers, amount, currency, reason, customer claim and
+deadline. The free-text description isn't compared. Notices with the same ID arriving at the
+same moment are serialised by a database lock, with a unique index as the backstop. A `PATCH`
+can't move a case onto another case's ID (`409`). The notice format is still simulated.
+
+The migration (`011`) stops with a clear message if a database already has two cases sharing a
+case ID. It never deletes or merges them.
+
 ## Browser smoke tests
 
 Real browser journeys (Playwright, headless Google Chrome) against the full stack: React ->

@@ -18,6 +18,8 @@ const dispute: Dispute = {
   reasonCode: 'SERVICE_NOT_RECEIVED',
   rrn: '000000123456',
   originalTransactionDate: '2026-12-16',
+  noticeConflict: null,
+  noticeConflictAt: null,
 };
 
 const matched: TillReceiptLookup = {
@@ -107,5 +109,13 @@ describe('nextSteps', () => {
       'Deadline unknown: check the original notice for the response deadline.',
       'Write your defence, then preview and approve it.',
     ]);
+  });
+
+  it('flags a later notice with different details instead of saying the case is ready', () => {
+    const flagged = { ...dispute, reasonCode: 'OTHER' as const, noticeConflict: 'amountMinor: case has 2000000, this notice has 2500000' };
+    const steps = nextSteps(input({ dispute: flagged }));
+    expect(steps).toHaveLength(1);
+    expect(steps[0]).toContain('A later notice with this case ID had different details (amountMinor');
+    expect(steps[0]).toContain('The case wasn’t changed.');
   });
 });

@@ -1,4 +1,4 @@
-import { api } from '../api/client';
+import { api, hasStatus } from '../api/client';
 
 // Preset test situations for the simulator. Each run creates fresh records through the
 // same endpoints the real flow uses (till order, signed card payment, dispute notice)
@@ -38,10 +38,14 @@ async function createSplitSaleOrder(orderNumber: string, cardReference: string |
   });
 }
 
-async function createMealNotReceivedDispute(cardReference: string, disputeReference: string): Promise<string> {
+async function createMealNotReceivedDispute(
+  cardReference: string,
+  disputeReference: string,
+  amountMinor = CARD_PAYMENT,
+): Promise<string> {
   const { id } = await api.createDispute({
     transactionReference: cardReference,
-    amountMinor: CARD_PAYMENT,
+    amountMinor,
     currency: CURRENCY,
     description: `Simulated dispute notice ${disputeReference}`,
     providerDisputeReference: disputeReference,
@@ -218,6 +222,27 @@ const transactionReferenceScenarios: Scenario[] = [
       await createSplitSaleOrder(`${orderNumber}-B`, cardReference);
       await api.sendDemoCardPayment({ transactionReference: cardReference, amount: CARD_PAYMENT });
       return createMealNotReceivedDispute(cardReference, disputeReference);
+    },
+  },
+  {
+    id: 'notice-resent',
+    title: 'Notice sent again',
+    setup: 'The same dispute notice (same provider case ID) arrives twice, then a third time with a different amount.',
+    expect: 'Still one case. The identical resend returns it unchanged; the different one is refused (409) and the case is flagged, keeping the original ₦20,000.',
+    run: async () => {
+      const { orderNumber, cardReference, disputeReference } = newRunReferences();
+      await createSplitSaleOrder(orderNumber, cardReference);
+      await api.sendDemoCardPayment({ transactionReference: cardReference, amount: CARD_PAYMENT });
+      const disputeId = await createMealNotReceivedDispute(cardReference, disputeReference);
+      await createMealNotReceivedDispute(cardReference, disputeReference);
+      try {
+        await createMealNotReceivedDispute(cardReference, disputeReference, CARD_PAYMENT + 500_000);
+      } catch (error) {
+        if (!hasStatus(error, 409)) {
+          throw error;
+        }
+      }
+      return disputeId;
     },
   },
   {

@@ -30,18 +30,19 @@ class DisputeControllerIntegrationTests {
     @Test
     void createWithProviderCaseDetailsPersistsAndReturnsThemThroughASeparateGet() throws Exception {
         Instant dueAt = Instant.parse("2026-11-15T12:00:00Z");
+        String caseId = "MPT-CASE-1-" + UUID.randomUUID();
         JsonNode created = create("""
                 {"transactionReference": "%s", "amountMinor": 5000, "currency": "NGN",
-                 "description": "integration test fixture", "providerDisputeReference": "MPT-CASE-1",
+                 "description": "integration test fixture", "providerDisputeReference": "%s",
                  "customerClaim": "Customer says the meal was never served.", "responseDueAt": "%s"}
-                """.formatted(newReference(), dueAt));
+                """.formatted(newReference(), caseId, dueAt));
 
-        assertThat(created.get("providerDisputeReference").asString()).isEqualTo("MPT-CASE-1");
+        assertThat(created.get("providerDisputeReference").asString()).isEqualTo(caseId);
         assertThat(created.get("customerClaim").asString()).isEqualTo("Customer says the meal was never served.");
         assertThat(created.get("responseDueAt").asString()).isEqualTo(dueAt.toString());
 
         JsonNode fetched = getById(idOf(created));
-        assertThat(fetched.get("providerDisputeReference").asString()).isEqualTo("MPT-CASE-1");
+        assertThat(fetched.get("providerDisputeReference").asString()).isEqualTo(caseId);
         assertThat(fetched.get("customerClaim").asString()).isEqualTo("Customer says the meal was never served.");
         assertThat(fetched.get("responseDueAt").asString()).isEqualTo(dueAt.toString());
     }
@@ -107,40 +108,42 @@ class DisputeControllerIntegrationTests {
                 """.formatted(newReference())));
 
         Instant dueAt = Instant.parse("2026-12-01T00:00:00Z");
+        String caseId = "MPT-CASE-2-" + UUID.randomUUID();
         JsonNode updated = update(id, """
-                {"providerDisputeReference": "MPT-CASE-2", "customerClaim": "Claims non-delivery.",
+                {"providerDisputeReference": "%s", "customerClaim": "Claims non-delivery.",
                  "responseDueAt": "%s"}
-                """.formatted(dueAt));
+                """.formatted(caseId, dueAt));
 
-        assertThat(updated.get("providerDisputeReference").asString()).isEqualTo("MPT-CASE-2");
+        assertThat(updated.get("providerDisputeReference").asString()).isEqualTo(caseId);
         assertThat(updated.get("customerClaim").asString()).isEqualTo("Claims non-delivery.");
         assertThat(updated.get("responseDueAt").asString()).isEqualTo(dueAt.toString());
 
         JsonNode fetched = getById(id);
-        assertThat(fetched.get("providerDisputeReference").asString()).isEqualTo("MPT-CASE-2");
+        assertThat(fetched.get("providerDisputeReference").asString()).isEqualTo(caseId);
         assertThat(fetched.get("customerClaim").asString()).isEqualTo("Claims non-delivery.");
         assertThat(fetched.get("responseDueAt").asString()).isEqualTo(dueAt.toString());
     }
 
     @Test
     void updateWithOnlyOneOfTheNewFieldsLeavesTheOthersUnchanged() throws Exception {
+        String caseId = "MPT-CASE-3-" + UUID.randomUUID();
         UUID id = idOf(create("""
                 {"transactionReference": "%s", "amountMinor": 5000, "currency": "NGN",
-                 "description": "integration test fixture", "providerDisputeReference": "MPT-CASE-3",
+                 "description": "integration test fixture", "providerDisputeReference": "%s",
                  "customerClaim": "Original claim.", "responseDueAt": "2026-11-01T00:00:00Z"}
-                """.formatted(newReference())));
+                """.formatted(newReference(), caseId)));
 
         JsonNode updated = update(id, """
                 {"customerClaim": "Revised claim."}
                 """);
 
         assertThat(updated.get("customerClaim").asString()).isEqualTo("Revised claim.");
-        assertThat(updated.get("providerDisputeReference").asString()).isEqualTo("MPT-CASE-3");
+        assertThat(updated.get("providerDisputeReference").asString()).isEqualTo(caseId);
         assertThat(updated.get("responseDueAt").asString()).isEqualTo("2026-11-01T00:00:00Z");
 
         JsonNode fetched = getById(id);
         assertThat(fetched.get("customerClaim").asString()).isEqualTo("Revised claim.");
-        assertThat(fetched.get("providerDisputeReference").asString()).isEqualTo("MPT-CASE-3");
+        assertThat(fetched.get("providerDisputeReference").asString()).isEqualTo(caseId);
         assertThat(fetched.get("responseDueAt").asString()).isEqualTo("2026-11-01T00:00:00Z");
     }
 

@@ -159,6 +159,7 @@ public class DefenceApprovalService {
         canonical.append("reasonCode:").append(dispute.reasonCode()).append('\n');
         canonical.append("rrn:").append(dispute.rrn()).append('\n');
         canonical.append("originalTransactionDate:").append(dispute.originalTransactionDate()).append('\n');
+        canonical.append("noticeConflict:").append(dispute.noticeConflict()).append('\n');
         canonical.append("tillReceiptStatus:").append(till.status()).append('\n');
         canonical.append("tillReceiptMatchMethod:").append(till.matchMethod()).append('\n');
         canonical.append("tillReceiptReason:").append(till.reason()).append('\n');

@@ -221,3 +221,16 @@ test('an approval says it was approved locally and not submitted', async ({ page
   await page.getByRole('link', { name: 'Back to the case' }).click();
   await expect(page.getByText('Approved locally. Not submitted.')).toHaveCount(0);
 });
+
+test('a resent notice keeps one case; different details flag it without overwriting', async ({ page }) => {
+  const disputeId = await runPreset(page, 'Notice sent again');
+  await page.goto(`/disputes/${disputeId}`);
+
+  await expect(valueOf(page, 'Disputed card amount')).toContainText('(2000000)');
+  await expect(card(page, 'What to do next'))
+    .toContainText('A later notice with this case ID had different details (amountMinor: case has 2000000, this notice has 2500000)');
+
+  const caseId = (await page.getByRole('heading', { level: 1 }).innerText()).replace('Dispute ', '');
+  const disputes = await (await page.request.get('/api/disputes')).json();
+  expect(disputes.filter((d: { providerDisputeReference: string }) => d.providerDisputeReference === caseId)).toHaveLength(1);
+});

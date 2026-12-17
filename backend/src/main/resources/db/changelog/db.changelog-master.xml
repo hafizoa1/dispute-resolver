@@ -15,5 +15,6 @@
     <include file="db/changelog/008-add-dispute-reason-and-evidence-delivery-declaration.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/009-create-till-orders.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/010-add-rrn-lookup.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/011-one-case-per-provider-case-id.xml" relativeToChangelogFile="false"/>
 
 </databaseChangeLog>

@@ -77,6 +77,13 @@ public class Dispute {
 
     private LocalDate originalTransactionDate;
 
+    // M05B: set when a later notice with this provider case ID arrived with different
+    // details. The case itself is never overwritten by such a notice.
+    @Column(columnDefinition = "text")
+    private String noticeConflict;
+
+    private Instant noticeConflictAt;
+
     public Dispute(String transactionReference, Long amountMinor, String currency, String description) {
         this.id = UUID.randomUUID();
         this.transactionReference = transactionReference;
@@ -138,5 +145,10 @@ public class Dispute {
 
     public void recordDefenceText(String defenceText) {
         this.defenceText = defenceText;
+    }
+
+    public void flagNoticeConflict(String differences, Instant receivedAt) {
+        this.noticeConflict = differences;
+        this.noticeConflictAt = receivedAt;
     }
 }

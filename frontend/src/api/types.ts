@@ -23,6 +23,10 @@ export interface Dispute {
   // Text, never a number: leading zeros are significant.
   rrn: string | null;
   originalTransactionDate: string | null;
+  // M05B: a later notice with this provider case ID had different details. The case was
+  // flagged, not overwritten. Null when no such notice arrived.
+  noticeConflict: string | null;
+  noticeConflictAt: string | null;
 }
 
 // amountRaw is the provider's raw figure - its unit/currency is NOT confirmed.

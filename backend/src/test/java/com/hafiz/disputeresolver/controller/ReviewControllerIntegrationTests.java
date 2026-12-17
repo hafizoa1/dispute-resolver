@@ -198,7 +198,7 @@ class ReviewControllerIntegrationTests {
     @Test
     void draftIncludesCustomerClaimAndResponseDeadlineWhenRecorded() throws Exception {
         Dispute dispute = createDispute("review-test-claim-ref");
-        dispute.recordProviderCaseDetails("MPT-CASE-REVIEW-1", "Customer says the meal never arrived.",
+        dispute.recordProviderCaseDetails("MPT-CASE-REVIEW-1-" + UUID.randomUUID(), "Customer says the meal never arrived.",
                 Instant.parse("2026-11-20T00:00:00Z"));
         dispute = disputeRepository.saveAndFlush(dispute);
         insertEvent("review-test-claim-1", dispute.getTransactionReference(), "booking-1", 5000);

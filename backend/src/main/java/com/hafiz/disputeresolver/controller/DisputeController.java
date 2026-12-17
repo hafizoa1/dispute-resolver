@@ -6,8 +6,11 @@ import java.util.UUID;
 
 import com.hafiz.disputeresolver.dto.CreateDisputeRequest;
 import com.hafiz.disputeresolver.dto.DisputeResponse;
+import com.hafiz.disputeresolver.dto.NoticeIntake;
+import com.hafiz.disputeresolver.dto.NoticeIntake.Outcome;
 import com.hafiz.disputeresolver.dto.SaveDefenceRequest;
 import com.hafiz.disputeresolver.dto.UpdateDisputeRequest;
+import com.hafiz.disputeresolver.exception.ConflictingNoticeException;
 import com.hafiz.disputeresolver.model.DisputeStatus;
 import com.hafiz.disputeresolver.service.DisputeService;
 import jakarta.validation.Valid;
@@ -30,9 +33,18 @@ public class DisputeController {
 
     private final DisputeService disputeService;
 
+    // 201 for a new case, 200 with the existing case for a replay, 409 when the provider
+    // case ID is reused with different details (the existing case is flagged, not changed).
     @PostMapping
     public ResponseEntity<DisputeResponse> create(@Valid @RequestBody CreateDisputeRequest request) {
-        DisputeResponse dispute = disputeService.create(request);
+        NoticeIntake intake = disputeService.create(request);
+        DisputeResponse dispute = intake.dispute();
+        if (intake.outcome() == Outcome.CONFLICT) {
+            throw new ConflictingNoticeException(dispute.id(), intake.differences());
+        }
+        if (intake.outcome() == Outcome.REPLAYED) {
+            return ResponseEntity.ok(dispute);
+        }
         return ResponseEntity.created(URI.create("/api/disputes/" + dispute.id())).body(dispute);
     }
 
